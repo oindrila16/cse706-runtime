@@ -1,6 +1,7 @@
 import './style.css'
 import { log } from './log.ts'
 import { runWasmCheck } from './wasm.ts'
+import { runWebGpuCheck } from './gpu.ts'
 
 async function main(): Promise<void> {
   // ---- Task 1: cross-origin isolation ----
@@ -20,6 +21,13 @@ async function main(): Promise<void> {
     }
   } else {
     log('Wasm check SKIPPED: threads need crossOriginIsolated = true.')
+  }
+
+  // ---- Task 3: WebGPU compute shader ----
+  try {
+    await runWebGpuCheck()
+  } catch (err) {
+    log(`WebGPU check FAILED: ${err}`)
   }
 }
 
