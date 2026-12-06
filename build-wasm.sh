@@ -1,7 +1,7 @@
 #!/bin/sh
 # Compiles the C++ files in cpp/ into WebAssembly in src/wasm/:
 #   cpp/hello.cpp  -> src/wasm/hello.js  + hello.wasm   (week one)
-#   cpp/matmul.cpp -> src/wasm/matmul.js + matmul.wasm  (week two)
+#   cpp/matmul.cpp -> src/wasm/matmul.js + matmul.wasm  (weeks two and three)
 set -e
 # Emscripten runs TypeScript's tsc to write the .d.ts files. Use the copy npm installed here.
 export PATH="$PWD/node_modules/.bin:$PATH"
@@ -28,8 +28,8 @@ em++ cpp/matmul.cpp -O3 \
   -sMODULARIZE=1 \
   -sEXPORT_ES6=1 \
   -sENVIRONMENT=web,worker \
-  -sEXPORTED_FUNCTIONS=_matmul,_malloc,_free \
-  -sEXPORTED_RUNTIME_METHODS=HEAPF32 \
+  -sEXPORTED_FUNCTIONS=_matmul,_matmul_start,_matmul_finish,_malloc,_free \
+  -sEXPORTED_RUNTIME_METHODS=HEAPF32,HEAP32 \
   --emit-tsd matmul.d.ts \
   -o src/wasm/matmul.js
 echo "Built src/wasm/matmul.js and src/wasm/matmul.wasm"
