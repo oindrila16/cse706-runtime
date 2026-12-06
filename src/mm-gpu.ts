@@ -1,0 +1,166 @@
+// Matrix multiply on the GPU with a tiled WGSL compute shader.
+
+// Each workgroup works out one 16 x 16 tile of C. Its 256 threads first copy
+// a 16 x 16 tile of A and of B into fast shared "workgroup" memory, then
+// each thread uses them for its own number of C. This means each value of
+// A and B is read from slow GPU memory 16 times less often.
+const TILE = 16
+const shaderCode = /* wgsl */ `
+struct Dims { M : u32, K : u32, N : u32, pad : u32 }
+
+@group(0) @binding(0) var<storage, read>       A    : array<f32>;
+@group(0) @binding(1) var<storage, read>       B    : array<f32>;
+@group(0) @binding(2) var<storage, read_write> C    : array<f32>;
+@group(0) @binding(3) var<uniform>             dims : Dims;
+
+const TILE : u32 = ${TILE}u;
+var<workgroup> tileA : array<array<f32, ${TILE}>, ${TILE}>;
+var<workgroup> tileB : array<array<f32, ${TILE}>, ${TILE}>;
+
+@compute @workgroup_size(${TILE}, ${TILE})
+fn main(@builtin(global_invocation_id) gid : vec3<u32>,
+        @builtin(local_invocation_id)  lid : vec3<u32>) {
+  let row = gid.y;   // which row of C this thread works out
+  let col = gid.x;   // which column of C
+  var sum = 0.0;
+
+  let numTiles = (dims.K + TILE - 1u) / TILE;
+  for (var t = 0u; t < numTiles; t++) {
+    // Each thread copies one number of A and one of B into the tiles.
+    // Outside the matrix (when sizes are not multiples of 16) we use 0.
+    let aCol = t * TILE + lid.x;
+    let bRow = t * TILE + lid.y;
+    if (row < dims.M && aCol < dims.K) {
+      tileA[lid.y][lid.x] = A[row * dims.K + aCol];
+    } else {
+      tileA[lid.y][lid.x] = 0.0;
+    }
+    if (bRow < dims.K && col < dims.N) {
+      tileB[lid.y][lid.x] = B[bRow * dims.N + col];
+    } else {
+      tileB[lid.y][lid.x] = 0.0;
+    }
+    workgroupBarrier(); // wait until the whole tile is copied
+
+    for (var k = 0u; k < TILE; k++) {
+      sum += tileA[lid.y][k] * tileB[k][lid.x];
+    }
+    workgroupBarrier(); // wait before the tiles are overwritten
+  }
+
+  if (row < dims.M && col < dims.N) {
+    C[row * dims.N + col] = sum;
+  }
+}
+`
+
+export type GpuResult = {
+  C: Float32Array
+  kernelMs: number | null // GPU time for the shader only (null if the browser can't measure it)
+}
+
+let device: GPUDevice | null = null
+let pipeline: GPUComputePipeline | null = null
+let hasTimestamps = false
+
+// Gets the GPU and compiles the shader once. Returns how long that took.
+export async function initGpu(): Promise<{ setupMs: number; timestamps: boolean }> {
+  const t0 = performance.now()
+  if (!navigator.gpu) throw new Error('WebGPU is not available in this browser')
+  const adapter = await navigator.gpu.requestAdapter()
+  if (!adapter) throw new Error('no GPU adapter found')
+
+  // "timestamp-query" lets us time the shader on the GPU itself. Ask for it if we can.
+  hasTimestamps = adapter.features.has('timestamp-query')
+  device = await adapter.requestDevice({
+    requiredFeatures: hasTimestamps ? ['timestamp-query'] : [],
+  })
+  pipeline = await device.createComputePipelineAsync({
+    layout: 'auto',
+    compute: { module: device.createShaderModule({ code: shaderCode }), entryPoint: 'main' },
+  })
+  return { setupMs: performance.now() - t0, timestamps: hasTimestamps }
+}
+
+// Buffers for one matrix size. Making them is slow, so we keep them and reuse
+// them for every run of the same size.
+type Buffers = {
+  key: string
+  a: GPUBuffer; b: GPUBuffer; c: GPUBuffer; dims: GPUBuffer; read: GPUBuffer
+  bindGroup: GPUBindGroup
+  query?: GPUQuerySet; queryBuf?: GPUBuffer; queryRead?: GPUBuffer
+}
+let buffers: Buffers | null = null
+
+function getBuffers(dev: GPUDevice, pipe: GPUComputePipeline, M: number, K: number, N: number): Buffers {
+  const key = `${M}x${K}x${N}`
+  if (buffers && buffers.key === key) return buffers
+  if (buffers) { // a different size: throw the old buffers away
+    for (const buf of [buffers.a, buffers.b, buffers.c, buffers.dims, buffers.read, buffers.queryBuf, buffers.queryRead]) buf?.destroy()
+    buffers.query?.destroy()
+  }
+  const S = GPUBufferUsage
+  const a = dev.createBuffer({ size: M * K * 4, usage: S.STORAGE | S.COPY_DST })
+  const b = dev.createBuffer({ size: K * N * 4, usage: S.STORAGE | S.COPY_DST })
+  const c = dev.createBuffer({ size: M * N * 4, usage: S.STORAGE | S.COPY_SRC })
+  const read = dev.createBuffer({ size: M * N * 4, usage: S.MAP_READ | S.COPY_DST })
+  const dims = dev.createBuffer({ size: 16, usage: S.UNIFORM | S.COPY_DST })
+  dev.queue.writeBuffer(dims, 0, new Uint32Array([M, K, N, 0]))
+  const bindGroup = dev.createBindGroup({
+    layout: pipe.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: a } },
+      { binding: 1, resource: { buffer: b } },
+      { binding: 2, resource: { buffer: c } },
+      { binding: 3, resource: { buffer: dims } },
+    ],
+  })
+  buffers = { key, a, b, c, dims, read, bindGroup }
+  if (hasTimestamps) {
+    buffers.query = dev.createQuerySet({ type: 'timestamp', count: 2 })
+    buffers.queryBuf = dev.createBuffer({ size: 16, usage: S.QUERY_RESOLVE | S.COPY_SRC })
+    buffers.queryRead = dev.createBuffer({ size: 16, usage: S.MAP_READ | S.COPY_DST })
+  }
+  return buffers
+}
+
+export async function matmulGpu(A: Float32Array, B: Float32Array, M: number, K: number, N: number): Promise<GpuResult> {
+  if (!device || !pipeline) throw new Error('call initGpu() first')
+  const bufs = getBuffers(device, pipeline, M, K, N)
+
+  // 1. Upload A and B.
+  device.queue.writeBuffer(bufs.a, 0, A)
+  device.queue.writeBuffer(bufs.b, 0, B)
+
+  // 2. Run the shader: one workgroup per 16 x 16 tile of C.
+  const encoder = device.createCommandEncoder()
+  const pass = encoder.beginComputePass(
+    bufs.query ? { timestampWrites: { querySet: bufs.query, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : {},
+  )
+  pass.setPipeline(pipeline)
+  pass.setBindGroup(0, bufs.bindGroup)
+  pass.dispatchWorkgroups(Math.ceil(N / TILE), Math.ceil(M / TILE))
+  pass.end()
+
+  // 3. Copy C (and the two timestamps) to buffers the CPU may read.
+  encoder.copyBufferToBuffer(bufs.c, 0, bufs.read, 0, M * N * 4)
+  if (bufs.query && bufs.queryBuf && bufs.queryRead) {
+    encoder.resolveQuerySet(bufs.query, 0, 2, bufs.queryBuf, 0)
+    encoder.copyBufferToBuffer(bufs.queryBuf, 0, bufs.queryRead, 0, 16)
+  }
+  device.queue.submit([encoder.finish()])
+
+  // 4. Wait for the GPU and read C back.
+  await bufs.read.mapAsync(GPUMapMode.READ)
+  const C = new Float32Array(bufs.read.getMappedRange().slice(0))
+  bufs.read.unmap()
+
+  let kernelMs: number | null = null
+  if (bufs.queryRead) {
+    await bufs.queryRead.mapAsync(GPUMapMode.READ)
+    const t = new BigUint64Array(bufs.queryRead.getMappedRange().slice(0))
+    bufs.queryRead.unmap()
+    if (t[1] > t[0]) kernelMs = Number(t[1] - t[0]) / 1e6 // nanoseconds to milliseconds
+  }
+  return { C, kernelMs }
+}
