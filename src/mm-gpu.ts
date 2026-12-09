@@ -72,6 +72,8 @@ export async function initGpu(): Promise<{ setupMs: number; timestamps: boolean 
 
   // "timestamp-query" lets us time the shader on the GPU itself. Ask for it if we can.
   hasTimestamps = adapter.features.has('timestamp-query')
+  // Buffers made for an earlier device can't be used with the new one: forget them.
+  freeBuffers()
   device = await adapter.requestDevice({
     requiredFeatures: hasTimestamps ? ['timestamp-query'] : [],
   })
@@ -82,28 +84,43 @@ export async function initGpu(): Promise<{ setupMs: number; timestamps: boolean 
   return { setupMs: performance.now() - t0, timestamps: hasTimestamps }
 }
 
-// Buffers for one matrix size. Making them is slow, so we keep them and reuse
-// them for every run of the same size.
+// GPU buffers, kept and reused between runs because making them is slow.
+// Week four: the adaptive split changes the number of GPU rows on almost every
+// run, so the buffers are sized by how many numbers they can HOLD (capacity),
+// not by one exact matrix size. They only get remade when a run needs more room.
 type Buffers = {
-  key: string
+  aCap: number; bCap: number; cCap: number // capacity, in numbers (floats)
   a: GPUBuffer; b: GPUBuffer; c: GPUBuffer; dims: GPUBuffer; read: GPUBuffer
   bindGroup: GPUBindGroup
   query?: GPUQuerySet; queryBuf?: GPUBuffer; queryRead?: GPUBuffer
 }
 let buffers: Buffers | null = null
 
+function freeBuffers(): void {
+  if (!buffers) return
+  for (const buf of [buffers.a, buffers.b, buffers.c, buffers.dims, buffers.read, buffers.queryBuf, buffers.queryRead]) buf?.destroy()
+  buffers.query?.destroy()
+  buffers = null
+}
+
 function getBuffers(dev: GPUDevice, pipe: GPUComputePipeline, M: number, K: number, N: number): Buffers {
-  const key = `${M}x${K}x${N}`
-  if (buffers && buffers.key === key) return buffers
-  if (buffers) { // a different size: throw the old buffers away
-    for (const buf of [buffers.a, buffers.b, buffers.c, buffers.dims, buffers.read, buffers.queryBuf, buffers.queryRead]) buf?.destroy()
-    buffers.query?.destroy()
+  const needA = M * K, needB = K * N, needC = M * N
+  if (buffers && buffers.aCap >= needA && buffers.bCap >= needB && buffers.cCap >= needC) {
+    // Big enough already. Only the sizes the shader reads change.
+    dev.queue.writeBuffer(buffers.dims, 0, new Uint32Array([M, K, N, 0]))
+    return buffers
   }
+  // Too small: grow. Keep the old capacity if it was bigger, so sizes don't bounce.
+  const aCap = Math.max(needA, buffers?.aCap ?? 0)
+  const bCap = Math.max(needB, buffers?.bCap ?? 0)
+  const cCap = Math.max(needC, buffers?.cCap ?? 0)
+  freeBuffers() // throw the old, smaller buffers away
   const S = GPUBufferUsage
-  const a = dev.createBuffer({ size: M * K * 4, usage: S.STORAGE | S.COPY_DST })
-  const b = dev.createBuffer({ size: K * N * 4, usage: S.STORAGE | S.COPY_DST })
-  const c = dev.createBuffer({ size: M * N * 4, usage: S.STORAGE | S.COPY_SRC })
-  const read = dev.createBuffer({ size: M * N * 4, usage: S.MAP_READ | S.COPY_DST })
+  // WebGPU buffers can't be 0 bytes, hence the Math.max(4, ...).
+  const a = dev.createBuffer({ size: Math.max(4, aCap * 4), usage: S.STORAGE | S.COPY_DST })
+  const b = dev.createBuffer({ size: Math.max(4, bCap * 4), usage: S.STORAGE | S.COPY_DST })
+  const c = dev.createBuffer({ size: Math.max(4, cCap * 4), usage: S.STORAGE | S.COPY_SRC })
+  const read = dev.createBuffer({ size: Math.max(4, cCap * 4), usage: S.MAP_READ | S.COPY_DST })
   const dims = dev.createBuffer({ size: 16, usage: S.UNIFORM | S.COPY_DST })
   dev.queue.writeBuffer(dims, 0, new Uint32Array([M, K, N, 0]))
   const bindGroup = dev.createBindGroup({
@@ -115,7 +132,7 @@ function getBuffers(dev: GPUDevice, pipe: GPUComputePipeline, M: number, K: numb
       { binding: 3, resource: { buffer: dims } },
     ],
   })
-  buffers = { key, a, b, c, dims, read, bindGroup }
+  buffers = { aCap, bCap, cCap, a, b, c, dims, read, bindGroup }
   if (hasTimestamps) {
     buffers.query = dev.createQuerySet({ type: 'timestamp', count: 2 })
     buffers.queryBuf = dev.createBuffer({ size: 16, usage: S.QUERY_RESOLVE | S.COPY_SRC })
@@ -123,6 +140,7 @@ function getBuffers(dev: GPUDevice, pipe: GPUComputePipeline, M: number, K: numb
   }
   return buffers
 }
+
 
 export async function matmulGpu(A: Float32Array, B: Float32Array, M: number, K: number, N: number): Promise<GpuResult> {
   if (!device || !pipeline) throw new Error('call initGpu() first')
@@ -151,8 +169,9 @@ export async function matmulGpu(A: Float32Array, B: Float32Array, M: number, K: 
   device.queue.submit([encoder.finish()])
 
   // 4. Wait for the GPU and read C back.
-  await bufs.read.mapAsync(GPUMapMode.READ)
-  const C = new Float32Array(bufs.read.getMappedRange().slice(0))
+    // The read buffer may be bigger than this C, so map only the first M * N numbers.
+  await bufs.read.mapAsync(GPUMapMode.READ, 0, M * N * 4)
+  const C = new Float32Array(bufs.read.getMappedRange(0, M * N * 4).slice(0))
   bufs.read.unmap()
 
   let kernelMs: number | null = null

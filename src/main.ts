@@ -6,9 +6,12 @@ import { runCorrectnessCheck } from './check.ts'
 import { runBenchmark, toCsv, download } from './bench.ts'
 import { runSplitCheck } from './check-split.ts'
 import { runSplitBenchmark, splitToCsv } from './bench-split.ts'
+import { runAdaptiveCheck } from './check-adaptive.ts'
+import { runAdaptiveBenchmark, adaptiveToCsv } from './bench-adaptive.ts'
 
 const benchButton = document.querySelector<HTMLButtonElement>('#bench')!
 const splitButton = document.querySelector<HTMLButtonElement>('#splitbench')!
+const adaptiveButton = document.querySelector<HTMLButtonElement>('#adaptivebench')!
 const csvButton = document.querySelector<HTMLButtonElement>('#csv')!
 const jsonButton = document.querySelector<HTMLButtonElement>('#json')!
 
@@ -60,6 +63,19 @@ async function main(): Promise<void> {
   } catch (err) {
     log(`Split check FAILED: ${err}`)
   }
+
+  // ---- Week four: the runtime picks the split by itself ----
+  log('')
+  log('Week four: adaptive split check')
+  try {
+    const ok = await runAdaptiveCheck()
+    if (ok) {
+      adaptiveButton.disabled = false
+      log('Press "Run adaptive benchmark" to compare adaptive with every fixed split (a few minutes).')
+    }
+  } catch (err) {
+    log(`Adaptive check FAILED: ${err}`)
+  }
 }
 
 // The Download buttons save whichever benchmark ran last.
@@ -97,6 +113,22 @@ splitButton.addEventListener('click', async () => {
     log(`Split benchmark FAILED: ${err}`)
   }
   splitButton.disabled = false
+})
+
+adaptiveButton.addEventListener('click', async () => {
+  adaptiveButton.disabled = true
+  log('')
+  try {
+    const { rows, info } = await runAdaptiveBenchmark()
+    lastName = 'adaptive-results'
+    lastCsv = adaptiveToCsv(rows)
+    lastJson = JSON.stringify({ info, rows }, null, 2)
+    csvButton.disabled = false
+    jsonButton.disabled = false
+  } catch (err) {
+    log(`Adaptive benchmark FAILED: ${err}`)
+  }
+  adaptiveButton.disabled = false
 })
 
 csvButton.addEventListener('click', () => {
