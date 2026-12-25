@@ -1,6 +1,13 @@
-// Writes a line both to the page and to the browser console.
+import { onLog } from './ui.ts'
+
+// Writes a line to the page's full log and to the browser console, and lets
+// ui.ts turn it into the check list and the charts.
 export function log(message: string): void {
   console.log(message)
-  const el = document.querySelector<HTMLPreElement>('#log')
-  if (el) el.textContent += message + '\n'
+  document.querySelector('#log')?.append(message + '\n')
+  try {
+    onLog(message)
+  } catch (err) {
+    console.error('ui.ts could not draw this line:', err) // never let the display stop a benchmark
+  }
 }

@@ -4,19 +4,136 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CSE706 runtime checks</title>
+    <title>CPU + GPU co-execution | CSE706</title>
   </head>
   <body>
-    <h1>CSE706 runtime checks</h1>
-    <p>
-      <button id="bench" disabled>Run benchmark</button>
-      <button id="splitbench" disabled>Run split benchmark</button>
-      <button id="adaptivebench" disabled>Run adaptive benchmark</button>
-      <button id="final" disabled>Run final benchmarks</button>
-      <button id="csv" disabled>Download CSV</button>
-      <button id="json" disabled>Download JSON</button>
-    </p>
-    <pre id="log"></pre>
+    <!-- Icons: Lucide (ISC license). -->
+    <header class="band hero">
+      <div>
+        <p class="course">CSE706, Group 209</p>
+        <h1>Sharing one matrix multiply between the CPU and the GPU</h1>
+        <p class="lead">
+          This page runs entirely in the browser. It gives some rows to the CPU (C++ compiled to
+          WebAssembly) and the rest to the GPU (WebGPU), then learns the best split from its own timings.
+        </p>
+        <p class="team"><b>Presented by</b>Oindrila Saha · Sukla Topoti Saha Prome</p>
+      </div>
+      <figure>
+        <svg viewBox="0 0 460 215" role="img" aria-label="Matrix A times matrix B gives matrix C. The GPU computes the top rows of C and the CPU computes the bottom rows.">
+          <g class="svg-gpu"><rect x="0" y="30" width="120" height="78" /><rect x="340" y="30" width="120" height="78" /></g>
+          <g class="svg-cpu"><rect x="0" y="108" width="120" height="42" /><rect x="340" y="108" width="120" height="42" /></g>
+          <rect class="svg-b" x="170" y="30" width="120" height="120" />
+          <path class="svg-grid" d="M0 54h120M0 84h120M340 54h120M340 84h120M190 30v120M210 30v120M230 30v120M250 30v120M270 30v120" />
+          <g class="svg-name"><text x="60" y="18">A</text><text x="230" y="18">B</text><text x="400" y="18">C</text><text x="145" y="98">×</text><text x="315" y="98">=</text></g>
+          <g class="svg-on"><text x="60" y="74">GPU rows</text><text x="400" y="74">GPU rows</text><text x="60" y="134">CPU rows</text><text x="400" y="134">CPU rows</text></g>
+          <text class="svg-note" x="230" y="190">Both sides work at the same time, then the rows are joined.</text>
+        </svg>
+      </figure>
+    </header>
+
+    <main>
+      <section class="band" aria-labelledby="demo-title">
+        <h2 id="demo-title">Live demo</h2>
+        <div class="demo">
+          <fieldset id="demo-sizes" disabled>
+            <legend>Matrix size</legend>
+            <label><input type="radio" name="demo-size" value="256" /><span>256 × 256</span></label>
+            <label><input type="radio" name="demo-size" value="512" /><span>512 × 512</span></label>
+            <label><input type="radio" name="demo-size" value="1024" checked /><span>1024 × 1024</span></label>
+            <label><input type="radio" name="demo-size" value="2048" /><span>2048 × 2048</span></label>
+          </fieldset>
+          <button id="demo-run" disabled>Start the race</button>
+          <p id="demo-status" role="status">Pick a size. The CPU, the GPU and the adaptive runtime each do the same multiply. Shorter is faster.</p>
+          <div class="lanes">
+            <div class="row" id="lane-cpu"><span>CPU only</span><div class="track"><div class="bar"></div></div><span class="num"></span></div>
+            <div class="row" id="lane-gpu"><span>GPU only</span><div class="track"><div class="bar"></div></div><span class="num"></span></div>
+            <div class="row" id="lane-adaptive"><span>Adaptive</span><div class="track"><div class="bar"></div></div><span class="num"></span></div>
+          </div>
+          <p id="demo-verdict" class="status" role="status" hidden></p>
+          <div id="demo-trace" class="trace" aria-hidden="true"></div>
+          <p id="demo-trace-note" class="small"></p>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="checks-title">
+        <h2 id="checks-title">Checking this browser...</h2>
+        <ul id="checks" class="checks"></ul>
+      </section>
+
+      <section class="band" aria-labelledby="exp-title">
+        <h2 id="exp-title">Experiments</h2>
+        <div id="status" class="status" role="status" hidden>
+          <strong id="status-title"></strong>
+          <span id="status-line"></span>
+        </div>
+        <div id="experiments" class="experiments">
+          <div class="exp">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v2" /> <path d="M12 2v2" /> <path d="M17 20v2" /> <path d="M17 2v2" /> <path d="M2 12h2" /> <path d="M2 17h2" /> <path d="M2 7h2" /> <path d="M20 12h2" /> <path d="M20 17h2" /> <path d="M20 7h2" /> <path d="M7 20v2" /> <path d="M7 2v2" /> <rect x="4" y="4" width="16" height="16" rx="2" /> <rect x="8" y="8" width="8" height="8" rx="1" /></svg>
+            <h3>Each engine alone</h3>
+            <p>Times plain TypeScript, WebAssembly and the GPU separately.</p>
+            <button id="bench" disabled>Run benchmark</button>
+          </div>
+          <div class="exp">
+            <svg class="icon warm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="M7 16h8" /> <path d="M7 11h12" /> <path d="M7 6h3" /></svg>
+            <h3>Fixed splits</h3>
+            <p>Gives the GPU 0% to 100% of the rows and times each share.</p>
+            <button id="splitbench" disabled>Run split benchmark</button>
+          </div>
+          <div class="exp">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7h6v6" /> <path d="m22 7-8.5 8.5-5-5L2 17" /></svg>
+            <h3>Adaptive split</h3>
+            <p>Lets the runtime choose, then compares it with the best fixed split.</p>
+            <button id="adaptivebench" disabled>Run adaptive benchmark</button>
+          </div>
+          <div class="exp">
+            <svg class="icon warm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" /></svg>
+            <h3>Final measurement</h3>
+            <p>Repeats all three with cool-down pauses and saves every result file.</p>
+            <button id="final" disabled>Run final benchmarks</button>
+          </div>
+          <!-- These three stay hidden until the week seven files are in src/. -->
+          <div class="exp" data-week7 hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="m9 12 2 2 4-4" /></svg>
+            <h3>Bug checks</h3>
+            <p>Tries random sizes, special values and faults to look for wrong answers.</p>
+            <button id="bugs" disabled>Run bug checks</button>
+          </div>
+          <div class="exp" data-week7 hidden>
+            <svg class="icon warm" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 14 4-4" /> <path d="M3.34 19a10 10 0 1 1 17.32 0" /></svg>
+            <h3>Overheads</h3>
+            <p>Measures the fixed cost of each engine and where the time goes.</p>
+            <button id="overheads" disabled>Run overhead study</button>
+          </div>
+          <div class="exp" data-week7 hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /></svg>
+            <h3>When to split</h3>
+            <p>Finds which option wins for each matrix size and number of CPU threads.</p>
+            <button id="when" disabled>Run when-to-split study</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="results-title">
+        <div class="results-head">
+          <h2 id="results-title">Results</h2>
+          <div class="downloads">
+            <button id="csv" class="quiet" disabled>Download CSV</button>
+            <button id="json" class="quiet" disabled>Download JSON</button>
+          </div>
+        </div>
+        <p id="empty">Run an experiment above and its results will be drawn here as they come in.</p>
+        <div id="results"></div>
+      </section>
+
+      <section class="band">
+        <details id="log-box">
+          <summary>Full log</summary>
+          <pre id="log"></pre>
+        </details>
+      </section>
+    </main>
+
     <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/demo.ts"></script>
   </body>
 </html>
