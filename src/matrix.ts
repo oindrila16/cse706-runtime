@@ -43,13 +43,28 @@ export function matmulTS(A: Float32Array, B: Float32Array, M: number, K: number,
 // Compares a result with the reference.
 // Floats are rounded slightly differently depending on the order the numbers
 // are added in, so tiny differences are normal. We allow up to 1e-4 x K.
+//
+// Week seven bug fix: the old version kept the largest error with
+// `if (!(err <= maxError)) maxError = err`. A NaN did set maxError to NaN, but the
+// NEXT normal number then replaced it (anything compared with NaN is false), so a
+// NaN was only caught if it was the very last number. Now any NaN fails at once.
+// Infinity is allowed only where the reference has the same infinity.
 export function compare(got: Float32Array, expected: Float32Array, K: number): { ok: boolean; maxError: number; tolerance: number } {
   const tolerance = 1e-4 * Math.max(K, 1)
   if (got.length !== expected.length) return { ok: false, maxError: Infinity, tolerance }
   let maxError = 0
   for (let i = 0; i < got.length; i++) {
-    const err = Math.abs(got[i] - expected[i])
-    if (!(err <= maxError)) maxError = err // also catches NaN
+    const g = got[i], e = expected[i]
+    if (Number.isNaN(g) || Number.isNaN(e)) {
+      if (Number.isNaN(g) && Number.isNaN(e)) continue // both NaN: they agree
+      return { ok: false, maxError: NaN, tolerance }
+    }
+    if (!Number.isFinite(g) || !Number.isFinite(e)) {
+      if (g === e) continue // the same infinity on both sides
+      return { ok: false, maxError: Infinity, tolerance }
+    }
+    const err = Math.abs(g - e)
+    if (err > maxError) maxError = err
   }
   return { ok: maxError <= tolerance, maxError, tolerance }
 }

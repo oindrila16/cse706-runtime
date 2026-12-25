@@ -25,6 +25,7 @@ em++ cpp/matmul.cpp -O3 \
   -pthread \
   -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency \
   -sINITIAL_MEMORY=256MB \
+  -sABORTING_MALLOC=0 \
   -sMODULARIZE=1 \
   -sEXPORT_ES6=1 \
   -sENVIRONMENT=web,worker \

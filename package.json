@@ -1,5 +1,5 @@
 {
-  "name": "cse706-runtime",
+  "name": "cse706-starter",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -7,11 +7,14 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "charts": "node scripts/make-charts.mjs"
+    "charts": "node scripts/make-charts.mjs",
+    "report": "node scripts/make-report.mjs",
+    "charts7": "node scripts/make-charts-week7.mjs"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
     "@webgpu/types": "^0.1.74",
+    "marked": "^18.4.2",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"
   }

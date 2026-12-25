@@ -63,6 +63,19 @@ let device: GPUDevice | null = null
 let pipeline: GPUComputePipeline | null = null
 let hasTimestamps = false
 
+// Week seven bug fix: the GPU can be "lost" (the Mac sleeps, the driver resets, the
+// browser takes it back). Before, nothing noticed and every later run failed. Now we
+// listen for it; split.ts then lets the CPU do all the rows until initGpu() runs again.
+let lost = false
+let lostReason = ''
+export function gpuReady(): boolean { return device !== null && pipeline !== null && !lost }
+export function gpuLostReason(): string { return lostReason }
+
+// Week seven bug fix: there is one buffer for reading C back. Two runs at the same
+// time would both try to "map" it and the second would crash with a confusing error.
+// Now the second one gets a clear message instead.
+let busy = false
+
 // Gets the GPU and compiles the shader once. Returns how long that took.
 export async function initGpu(): Promise<{ setupMs: number; timestamps: boolean }> {
   const t0 = performance.now()
@@ -74,8 +87,18 @@ export async function initGpu(): Promise<{ setupMs: number; timestamps: boolean 
   hasTimestamps = adapter.features.has('timestamp-query')
   // Buffers made for an earlier device can't be used with the new one: forget them.
   freeBuffers()
-  device = await adapter.requestDevice({
+  const dev = await adapter.requestDevice({
     requiredFeatures: hasTimestamps ? ['timestamp-query'] : [],
+  })
+  device = dev
+  lost = false
+  lostReason = ''
+  busy = false
+  dev.lost.then((info) => {
+    if (device !== dev) return // an old device we replaced on purpose
+    lost = true
+    lostReason = `${info.reason}: ${info.message}`
+    buffers = null // they belonged to the lost device
   })
   pipeline = await device.createComputePipelineAsync({
     layout: 'auto',
@@ -141,9 +164,24 @@ function getBuffers(dev: GPUDevice, pipe: GPUComputePipeline, M: number, K: numb
   return buffers
 }
 
+// For the fault test: pretend the GPU was lost (destroys the device).
+export function loseGpuForTest(): void {
+  device?.destroy()
+}
 
 export async function matmulGpu(A: Float32Array, B: Float32Array, M: number, K: number, N: number): Promise<GpuResult> {
   if (!device || !pipeline) throw new Error('call initGpu() first')
+  if (lost) throw new Error(`the GPU was lost (${lostReason}): call initGpu() again`)
+  if (busy) throw new Error('a GPU job is already running: wait for it before starting another')
+  busy = true
+  try {
+    return await runOnGpu(device, pipeline, A, B, M, K, N)
+  } finally {
+    busy = false
+  }
+}
+
+async function runOnGpu(device: GPUDevice, pipeline: GPUComputePipeline, A: Float32Array, B: Float32Array, M: number, K: number, N: number): Promise<GpuResult> {
   const bufs = getBuffers(device, pipeline, M, K, N)
 
   // 1. Upload A and B.
@@ -169,7 +207,7 @@ export async function matmulGpu(A: Float32Array, B: Float32Array, M: number, K: 
   device.queue.submit([encoder.finish()])
 
   // 4. Wait for the GPU and read C back.
-    // The read buffer may be bigger than this C, so map only the first M * N numbers.
+  // The read buffer may be bigger than this C, so map only the first M * N numbers.
   await bufs.read.mapAsync(GPUMapMode.READ, 0, M * N * 4)
   const C = new Float32Array(bufs.read.getMappedRange(0, M * N * 4).slice(0))
   bufs.read.unmap()
@@ -182,4 +220,71 @@ export async function matmulGpu(A: Float32Array, B: Float32Array, M: number, K: 
     if (t[1] > t[0]) kernelMs = Number(t[1] - t[0]) / 1e6 // nanoseconds to milliseconds
   }
   return { C, kernelMs }
+}
+
+// ---- Week seven: the same multiply, timed step by step (for the overhead study) ----
+//
+// The normal matmulGpu sends everything in one go, so we can't see how long each
+// step takes. This version waits after each step (onSubmittedWorkDone), which makes
+// it a little slower overall, but shows where the time goes. Use it only for the
+// overhead study, never for the speed results.
+export type GpuPhases = {
+  buffersMs: number  // making (or reusing) the GPU buffers
+  uploadMs: number   // copying A and B to the GPU, until the GPU has them
+  kernelMs: number   // running the shader, seen from the page (submit until done)
+  shaderMs: number | null // the shader alone, measured by the GPU itself (timestamps)
+  readbackMs: number // copying C back and reading it in JavaScript
+  totalMs: number
+}
+
+export async function matmulGpuPhased(A: Float32Array, B: Float32Array, M: number, K: number, N: number): Promise<{ C: Float32Array; phases: GpuPhases }> {
+  if (!device || !pipeline || lost) throw new Error('GPU not ready: call initGpu() first')
+  if (busy) throw new Error('a GPU job is already running')
+  busy = true
+  const dev = device, pipe = pipeline
+  try {
+    const t0 = performance.now()
+    const bufs = getBuffers(dev, pipe, M, K, N)
+    const t1 = performance.now()
+
+    dev.queue.writeBuffer(bufs.a, 0, A)
+    dev.queue.writeBuffer(bufs.b, 0, B)
+    await dev.queue.onSubmittedWorkDone()
+    const t2 = performance.now()
+
+    const enc = dev.createCommandEncoder()
+    const pass = enc.beginComputePass(
+      bufs.query ? { timestampWrites: { querySet: bufs.query, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : {},
+    )
+    pass.setPipeline(pipe)
+    pass.setBindGroup(0, bufs.bindGroup)
+    pass.dispatchWorkgroups(Math.ceil(N / TILE), Math.ceil(M / TILE))
+    pass.end()
+    if (bufs.query && bufs.queryBuf && bufs.queryRead) {
+      enc.resolveQuerySet(bufs.query, 0, 2, bufs.queryBuf, 0)
+      enc.copyBufferToBuffer(bufs.queryBuf, 0, bufs.queryRead, 0, 16)
+    }
+    dev.queue.submit([enc.finish()])
+    await dev.queue.onSubmittedWorkDone()
+    const t3 = performance.now()
+
+    const enc2 = dev.createCommandEncoder()
+    enc2.copyBufferToBuffer(bufs.c, 0, bufs.read, 0, M * N * 4)
+    dev.queue.submit([enc2.finish()])
+    await bufs.read.mapAsync(GPUMapMode.READ, 0, M * N * 4)
+    const C = new Float32Array(bufs.read.getMappedRange(0, M * N * 4).slice(0))
+    bufs.read.unmap()
+    const t4 = performance.now()
+
+    let shaderMs: number | null = null
+    if (bufs.queryRead) {
+      await bufs.queryRead.mapAsync(GPUMapMode.READ)
+      const t = new BigUint64Array(bufs.queryRead.getMappedRange().slice(0))
+      bufs.queryRead.unmap()
+      if (t[1] > t[0]) shaderMs = Number(t[1] - t[0]) / 1e6
+    }
+    return { C, phases: { buffersMs: t1 - t0, uploadMs: t2 - t1, kernelMs: t3 - t2, shaderMs, readbackMs: t4 - t3, totalMs: t4 - t0 } }
+  } finally {
+    busy = false
+  }
 }

@@ -87,8 +87,11 @@ static void rows_then_signal(const float* A, const float* B, float* C, int K, in
 }
 
 // Returns how many threads were started. Wait until *done reaches that number.
+// Week seven bug fix: returns -1 if the last job wasn't finished yet. Before, a second
+// start added its threads to the same list as the first job's and mixed them up.
 EMSCRIPTEN_KEEPALIVE
 int matmul_start(const float* A, const float* B, float* C, int M, int K, int N, int threads, int* done) {
+  if (!g_running.empty()) return -1;
   *done = 0;
   if (M <= 0 || N <= 0) return 0;
   if (threads < 1) threads = 1;

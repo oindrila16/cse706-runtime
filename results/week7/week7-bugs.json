@@ -1,0 +1,111 @@
+{
+  "kind": "bugs",
+  "ok": true,
+  "info": {
+    "date": "2026-12-25T18:40:03.131Z",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "cpuThreads": 10,
+    "fuzz": 1000,
+    "stress": 1000
+  },
+  "tests": [
+    {
+      "part": "regression",
+      "name": "Bug 1: compare() catches NaN anywhere",
+      "cases": 8,
+      "failures": 0,
+      "note": ""
+    },
+    {
+      "part": "regression",
+      "name": "Bug 2: tiny/huge shares keep both sides busy",
+      "cases": 442,
+      "failures": 0,
+      "note": "share 1% of 32 rows -> 1 GPU row (was 0)"
+    },
+    {
+      "part": "policy",
+      "name": "Real 1024 case: a slow calibration run no longer traps the runtime in split mode",
+      "cases": 1,
+      "failures": 0,
+      "note": "old policy: still split after 60 runs (avg 10.0 ms); new: gpu-only from run 23 (avg 6.7 ms over the last 20)"
+    },
+    {
+      "part": "policy",
+      "name": "Real 2048 case: fewer costly probes once GPU only is clearly best",
+      "cases": 1,
+      "failures": 0,
+      "note": "probes in 200 runs: old 17, new 4; time lost vs always GPU only: old 2.19 s, new 0.88 s"
+    },
+    {
+      "part": "policy",
+      "name": "Real 512 case: a split that is best is kept",
+      "cases": 1,
+      "failures": 0,
+      "note": "ends in split at 51% GPU; 5 end checks in 60 runs"
+    },
+    {
+      "part": "policy",
+      "name": "Tiny 3-row matrix: the policy stays sane",
+      "cases": 50,
+      "failures": 0,
+      "note": ""
+    },
+    {
+      "part": "fuzz",
+      "name": "Random sizes, shares and thread counts vs the reference",
+      "cases": 1000,
+      "failures": 0,
+      "note": "worst error was 0.1% of the allowed tolerance"
+    },
+    {
+      "part": "special",
+      "name": "Zeros, overflow, NaN, infinity x 0 and tiny numbers agree with the reference",
+      "cases": 15,
+      "failures": 0,
+      "note": "GPU flushes denormal numbers to zero; split flushes denormal numbers to zero"
+    },
+    {
+      "part": "seam",
+      "name": "Rows on both sides of the GPU/CPU seam are right",
+      "cases": 70,
+      "failures": 0,
+      "note": ""
+    },
+    {
+      "part": "fault",
+      "name": "Two GPU jobs at once: the second gets a clear error",
+      "cases": 1,
+      "failures": 0,
+      "note": "\"a GPU job is already running: wait for it before starting another\""
+    },
+    {
+      "part": "fault",
+      "name": "Two Wasm jobs at once: the second gets a clear error",
+      "cases": 1,
+      "failures": 0,
+      "note": "\"a Wasm job is already running: wait for it before starting another\""
+    },
+    {
+      "part": "fault",
+      "name": "Wasm out of memory: clear error, nothing leaked, still works after",
+      "cases": 1,
+      "failures": 0,
+      "note": "\"Wasm out of memory: matrices too big\"; small block address before 70976, after 70976"
+    },
+    {
+      "part": "fault",
+      "name": "GPU lost: the CPU takes over, then the GPU comes back",
+      "cases": 3,
+      "failures": 0,
+      "note": "lost noticed: yes, CPU fallback right: yes, GPU back after initGpu: yes"
+    },
+    {
+      "part": "stress",
+      "name": "Many runs in a row: right answers, Wasm memory stays flat",
+      "cases": 41,
+      "failures": 0,
+      "note": "1000 runs in 0.8 s; small block address moved by 0 bytes (limit 1 MB)"
+    }
+  ]
+}

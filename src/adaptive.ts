@@ -36,7 +36,14 @@ export type Measurement = {
   cpuRows: number
   gpuDoneMs: number | null
   cpuDoneMs: number | null
+  // Week seven: each side's time from its own start. Used instead of the
+  // done-times when present (see the bug note in split.ts).
+  gpuOwnMs?: number | null
+  cpuOwnMs?: number | null
 }
+
+const gpuTime = (m: Measurement) => m.gpuOwnMs ?? m.gpuDoneMs
+const cpuTime = (m: Measurement) => m.cpuOwnMs ?? m.cpuDoneMs
 
 // The decision-maker. It never touches the GPU or Wasm itself, it only does
 // arithmetic, so the check can feed it made-up timings and test it exactly.
@@ -61,8 +68,8 @@ export class SplitController {
   // Calibration: take one measurement at face value (no smoothing, no step limit)
   // and jump straight to the share it suggests.
   calibrate(m: Measurement): number {
-    this.gpuRate = rate(m.gpuRows, m.gpuDoneMs) ?? this.gpuRate
-    this.cpuRate = rate(m.cpuRows, m.cpuDoneMs) ?? this.cpuRate
+    this.gpuRate = rate(m.gpuRows, gpuTime(m)) ?? this.gpuRate
+    this.cpuRate = rate(m.cpuRows, cpuTime(m)) ?? this.cpuRate
     const t = this.target()
     if (t !== null) this.share = t
     return this.share
@@ -70,8 +77,8 @@ export class SplitController {
 
   // After every normal run: update the smoothed speeds, then nudge the share.
   update(m: Measurement): number {
-    this.gpuRate = smooth(this.gpuRate, rate(m.gpuRows, m.gpuDoneMs), this.opts.smoothing)
-    this.cpuRate = smooth(this.cpuRate, rate(m.cpuRows, m.cpuDoneMs), this.opts.smoothing)
+    this.gpuRate = smooth(this.gpuRate, rate(m.gpuRows, gpuTime(m)), this.opts.smoothing)
+    this.cpuRate = smooth(this.cpuRate, rate(m.cpuRows, cpuTime(m)), this.opts.smoothing)
     const t = this.target()
     if (t === null) return this.share
     const change = t - this.share
@@ -111,12 +118,24 @@ function smooth(old: number | null, fresh: number | null, a: number): number | n
 export type Mode = 'split' | 'cpu-only' | 'gpu-only'
 
 export type PolicyOptions = {
-  minSplitRuns: number // split runs to wait (for the share to settle) before judging the split
-  margin: number       // switch to one side only if it is this much faster (0.05 = 5%)
-  probeEvery: number   // while on one side only, try a split run this often
+  minSplitRuns: number  // split runs to wait (for the share to settle) before judging the split
+  margin: number        // switch to one side only if it is this much faster (0.05 = 5%)
+  probeEvery: number    // while on one side only, try a split run this often...
+  maxProbeEvery: number // ...doubling the wait after each probe that loses, up to this
+  endCheckEvery: number // while splitting, re-time the faster "one side only" option this often
 }
 
-export const DEFAULT_POLICY: PolicyOptions = { minSplitRuns: 5, margin: 0.05, probeEvery: 10 }
+// Week seven: maxProbeEvery and endCheckEvery are new. Both come from the first
+// real-GPU results:
+//  - At 2048 the runtime correctly went GPU only (~50 ms a run), but every 10th run
+//    was a split probe that cost 130 to 163 ms. Probing less often after each probe
+//    that loses (10, 20, 40, 80 runs) keeps the safety net but cuts that cost.
+//  - At 1024, GPU only (6.5 ms) beat every split (about 10 ms), yet the runtime kept
+//    splitting for all 20 runs. It timed GPU only ONCE during calibration, and while
+//    splitting it never looked again, so one slow calibration run decided everything.
+//    Now calibration takes the median of 3 runs, and while splitting the runtime
+//    re-times the faster one-side option every endCheckEvery runs.
+export const DEFAULT_POLICY: PolicyOptions = { minSplitRuns: 5, margin: 0.05, probeEvery: 10, maxProbeEvery: 80, endCheckEvery: 10 }
 
 export class AdaptivePolicy {
   readonly controller: SplitController
@@ -125,52 +144,79 @@ export class AdaptivePolicy {
   splitMs: number | null = null   // smoothed total time of split runs
   cpuOnlyMs: number | null = null // smoothed total time with share 0
   gpuOnlyMs: number | null = null // smoothed total time with share 1
+  probeInterval: number           // current wait between probes (grows after losing probes)
   private splitRuns = 0
   private sinceProbe = 0
+  private sinceEndCheck = 0
 
   constructor(opts: Partial<ControllerOptions> = {}, popts: Partial<PolicyOptions> = {}) {
     this.controller = new SplitController(opts)
     this.popts = { ...DEFAULT_POLICY, ...popts }
+    this.probeInterval = this.popts.probeEvery
   }
 
-  // Calibration: one CPU-only run, one GPU-only run, one split run at the start share.
+  // Calibration: CPU-only time, GPU-only time, and one split run at the start share.
   calibrate(cpuOnlyMs: number, gpuOnlyMs: number, split: Measurement): void {
     this.cpuOnlyMs = cpuOnlyMs
     this.gpuOnlyMs = gpuOnlyMs
     this.controller.calibrate(split)
   }
 
+  // The faster "one side only" option, as far as we know.
+  private endMode(): Mode {
+    return (this.cpuOnlyMs ?? Infinity) <= (this.gpuOnlyMs ?? Infinity) ? 'cpu-only' : 'gpu-only'
+  }
+
   // The GPU share to use for the next run.
   nextShare(): number {
-    if (this.mode === 'split' || this.sinceProbe >= this.popts.probeEvery) return this.controller.share
+    if (this.mode === 'split') {
+      // Every endCheckEvery split runs: one run on the faster side alone, to keep its time fresh.
+      if (this.sinceEndCheck >= this.popts.endCheckEvery) return this.endMode() === 'cpu-only' ? 0 : 1
+      return this.controller.share
+    }
+    if (this.sinceProbe >= this.probeInterval) return this.controller.share // a probe
     return this.mode === 'cpu-only' ? 0 : 1
   }
 
   // After each run: learn from it, then maybe change mode.
   record(share: number, m: Measurement & { totalMs: number }): void {
     const a = this.controller.opts.smoothing
-    if (share === 0) { this.cpuOnlyMs = smooth(this.cpuOnlyMs, m.totalMs, a); this.sinceProbe++ }
-    else if (share === 1) { this.gpuOnlyMs = smooth(this.gpuOnlyMs, m.totalMs, a); this.sinceProbe++ }
-    else { // a split run (normal, or a probe)
+    // Week seven bug fix: decide what kind of run this was from the rows each side
+    // really got, not from the share asked for (a tiny share can round to 0 rows).
+    if (m.gpuRows === 0 || m.cpuRows === 0) share = m.gpuRows === 0 ? 0 : 1
+    const isSplit = share > 0 && share < 1
+    if (share === 0) this.cpuOnlyMs = smooth(this.cpuOnlyMs, m.totalMs, a)
+    else if (share === 1) this.gpuOnlyMs = smooth(this.gpuOnlyMs, m.totalMs, a)
+    else {
       this.controller.update(m)
       this.splitMs = smooth(this.splitMs, m.totalMs, a)
       this.splitRuns++
-      this.sinceProbe = 0
     }
 
-    // Which "one side only" option is faster, and how fast is it?
-    const endMode: Mode = (this.cpuOnlyMs ?? Infinity) <= (this.gpuOnlyMs ?? Infinity) ? 'cpu-only' : 'gpu-only'
+    const endMode = this.endMode()
     const endMs = Math.min(this.cpuOnlyMs ?? Infinity, this.gpuOnlyMs ?? Infinity)
     if (this.mode === 'split') {
+      if (isSplit) this.sinceEndCheck++
+      else this.sinceEndCheck = 0 // that was the end check
       // Give the share time to settle, then compare.
       if (this.splitRuns >= this.popts.minSplitRuns && this.splitMs !== null &&
           this.splitMs > endMs * (1 + this.popts.margin)) {
         this.mode = endMode
         this.sinceProbe = 0
+        this.probeInterval = this.popts.probeEvery
       }
-    } else if (this.splitMs !== null && this.splitMs < endMs) {
-      this.mode = 'split' // a probe showed splitting is now faster
+    } else if (isSplit) { // a probe
+      this.sinceProbe = 0
+      if (this.splitMs !== null && this.splitMs < endMs) {
+        this.mode = 'split' // splitting is now faster
+        this.sinceEndCheck = 0
+        this.probeInterval = this.popts.probeEvery
+      } else {
+        this.mode = endMode
+        this.probeInterval = Math.min(this.popts.maxProbeEvery, this.probeInterval * 2) // lost: wait longer next time
+      }
     } else {
+      this.sinceProbe++
       this.mode = endMode // stay on one side (the faster one)
     }
   }
@@ -197,15 +243,20 @@ export class AdaptiveSplitter {
   // Warm-up runs at share 0, 1 and the start share (not measured: the first runs
   // include one-off setup costs), then one measured run of each for calibration.
   // Returns the calibration split run.
-  async calibrate(A: Float32Array, B: Float32Array, M: number, K: number, N: number, warmups = 1): Promise<AdaptiveStep> {
+  // Week seven: CPU only and GPU only are timed `calRuns` times (default 3) and the
+  // median is used, so one slow run can't decide the mode (see DEFAULT_POLICY).
+  async calibrate(A: Float32Array, B: Float32Array, M: number, K: number, N: number, warmups = 1, calRuns = 3): Promise<AdaptiveStep> {
     const s = this.controller.opts.startShare
     for (let i = 0; i < warmups; i++) {
       for (const share of [0, 1, s]) await matmulSplit(A, B, M, K, N, share, this.threads)
     }
-    const cpuOnly = await matmulSplit(A, B, M, K, N, 0, this.threads)
-    const gpuOnly = await matmulSplit(A, B, M, K, N, 1, this.threads)
+    const cpuTimes: number[] = [], gpuTimes: number[] = []
+    for (let i = 0; i < calRuns; i++) {
+      cpuTimes.push((await matmulSplit(A, B, M, K, N, 0, this.threads)).totalMs)
+      gpuTimes.push((await matmulSplit(A, B, M, K, N, 1, this.threads)).totalMs)
+    }
     const split = await matmulSplit(A, B, M, K, N, s, this.threads)
-    this.policy.calibrate(cpuOnly.totalMs, gpuOnly.totalMs, split)
+    this.policy.calibrate(middle(cpuTimes), middle(gpuTimes), split)
     return { ...split, share: s, mode: 'split' }
   }
 
@@ -217,4 +268,10 @@ export class AdaptiveSplitter {
     this.policy.record(share, r)
     return { ...r, share, mode }
   }
+}
+
+function middle(values: number[]): number {
+  const v = [...values].sort((x, y) => x - y)
+  const i = Math.floor(v.length / 2)
+  return v.length % 2 ? v[i] : (v[i - 1] + v[i]) / 2
 }

@@ -9,6 +9,9 @@ import { runSplitBenchmark, splitToCsv } from './bench-split.ts'
 import { runAdaptiveCheck } from './check-adaptive.ts'
 import { runAdaptiveBenchmark, adaptiveToCsv } from './bench-adaptive.ts'
 import { runFinal, finalSettings } from './final.ts'
+import { runBugChecks } from './check-bugs.ts'
+import { runOverheadStudy } from './overheads.ts'
+import { runWhenStudy } from './when.ts'
 
 const benchButton = document.querySelector<HTMLButtonElement>('#bench')!
 const splitButton = document.querySelector<HTMLButtonElement>('#splitbench')!
@@ -16,6 +19,10 @@ const adaptiveButton = document.querySelector<HTMLButtonElement>('#adaptivebench
 const finalButton = document.querySelector<HTMLButtonElement>('#final')!
 const csvButton = document.querySelector<HTMLButtonElement>('#csv')!
 const jsonButton = document.querySelector<HTMLButtonElement>('#json')!
+const bugsButton = document.querySelector<HTMLButtonElement>('#bugs')!
+const overheadsButton = document.querySelector<HTMLButtonElement>('#overheads')!
+const whenButton = document.querySelector<HTMLButtonElement>('#when')!
+const week7Buttons = [bugsButton, overheadsButton, whenButton]
 
 // Results of the three correctness checks. The final run needs all three to pass.
 const passed: boolean[] = []
@@ -95,7 +102,33 @@ async function main(): Promise<void> {
   } else {
     log('Week five: fix the FAILED checks above before the final run.')
   }
+
+  // ---- Week seven: bugs, overheads, when to split ----
+  log('')
+  for (const b of week7Buttons) b.disabled = false
+  log('Week seven: press "Run bug checks" first (about a minute), then "Run overhead study" and "Run when-to-split study".')
+  log('Each one saves its own JSON file (week7-bugs.json, week7-overheads.json, week7-when.json) when it finishes.')
 }
+
+// Week seven: runs one study with the other buttons off, then saves its JSON file.
+async function runWeek7(name: string, label: string, study: () => Promise<object>): Promise<void> {
+  const all = [benchButton, splitButton, adaptiveButton, finalButton, ...week7Buttons]
+  const was = all.map((b) => b.disabled)
+  for (const b of all) b.disabled = true
+  log('')
+  try {
+    const result = await study()
+    download(`week7-${name}.json`, JSON.stringify({ kind: name, ...result }, null, 2), 'application/json')
+    log(`Saved week7-${name}.json to your Downloads folder.`)
+  } catch (err) {
+    log(`${label} FAILED: ${err}`)
+  }
+  all.forEach((b, i) => { b.disabled = was[i] })
+}
+
+bugsButton.addEventListener('click', () => runWeek7('bugs', 'Bug checks', runBugChecks))
+overheadsButton.addEventListener('click', () => runWeek7('overheads', 'Overhead study', runOverheadStudy))
+whenButton.addEventListener('click', () => runWeek7('when', 'When-to-split study', runWhenStudy))
 
 // The Download buttons save whichever benchmark ran last.
 let lastName = 'matmul-results'
