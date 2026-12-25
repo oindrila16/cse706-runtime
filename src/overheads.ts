@@ -18,8 +18,8 @@ import { initWasm, matmulWasmAsync, maxThreads, wasmInitMs } from './mm-wasm.ts'
 import { initGpu, matmulGpu, matmulGpuPhased } from './mm-gpu.ts'
 import { matmulSplit } from './split.ts'
 import { AdaptivePolicy, AdaptiveSplitter } from './adaptive.ts'
+import { median, warmUp } from './steady.ts'
 
-const WARMUP = 3
 const TIMED = 10
 const DEFAULT_SIZES = [16, 32, 64, 128, 256, 512, 1024, 2048]
 
@@ -32,12 +32,6 @@ export type PhaseRow = {
 }
 
 export type Fit = { engine: string; a_ms: number; b_ms_per_gflop: number; gflops: number; r2: number; points: { n: number; ms: number }[] }
-
-export function median(v: number[]): number {
-  const s = [...v].sort((x, y) => x - y)
-  const m = Math.floor(s.length / 2)
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
-}
 
 export const flops = (M: number, K: number, N: number) => 2 * M * K * N
 
@@ -76,12 +70,49 @@ function sizesFromUrl(): number[] {
 const breathe = () => new Promise((resolve) => setTimeout(resolve, 0))
 const f = (x: number) => (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x >= 1 ? x.toFixed(2) : x.toFixed(3))
 
+// ---- Does the GPU keep its speed when it is not used steadily? ----
+// The same GPU-only multiply in three situations. shader_ms is the GPU's own clock, so it
+// has no waiting or copying in it. If a pause alone slows the GPU, the cause is the GPU
+// slowing down when idle; if only the CPU run does, the CPU and GPU get in each other's way.
+export type GpuSpeedRow = { situation: string; n: number; total_ms: number; shader_ms: number | null }
+
+async function gpuSpeedTest(T: number): Promise<GpuSpeedRow[]> {
+  const n = Number(new URLSearchParams(location.search).get('gsize')) || 1024
+  const A = randomMatrix(n, n, 1), B = randomMatrix(n, n, 2)
+  const gpu = () => matmulSplit(A, B, n, n, n, 1, T)
+  const cpu = () => matmulSplit(A, B, n, n, n, 0, T)
+  await warmUp(cpu)
+  const cpuMs = (await cpu()).totalMs
+  const situations: [string, () => Promise<unknown>][] = [
+    ['back to back', async () => {}],
+    [`after a ${Math.round(cpuMs)} ms pause`, () => new Promise((resolve) => setTimeout(resolve, cpuMs))],
+    ['after a CPU-only run', cpu],
+  ]
+  const out: GpuSpeedRow[] = []
+  log(`GPU speed test: the same GPU-only multiply at n = ${n} in three situations`)
+  for (const [situation, before] of situations) {
+    await warmUp(gpu)
+    const total: number[] = [], shader: number[] = []
+    for (let i = 0; i < 2 * TIMED; i++) {
+      await before()
+      const r = await gpu()
+      if (i < TIMED) continue // the first half lets the GPU settle in this situation
+      total.push(r.totalMs)
+      if (r.gpuKernelMs !== null) shader.push(r.gpuKernelMs)
+    }
+    const row = { situation, n, total_ms: median(total), shader_ms: shader.length ? median(shader) : null }
+    out.push(row)
+    log(`  GPU ${situation}: ${f(row.total_ms)} ms in total, shader ${row.shader_ms === null ? '-' : f(row.shader_ms)} ms`)
+  }
+  return out
+}
+
 export async function runOverheadStudy(): Promise<{ info: Record<string, unknown>; rows: PhaseRow[]; fits: Fit[]; extras: Record<string, unknown> }> {
   await initWasm()
   const T = maxThreads()
   const sizes = sizesFromUrl()
   const rows: PhaseRow[] = []
-  log(`Overhead study: sizes ${sizes.join(', ')}; ${WARMUP} warm-up + ${TIMED} timed runs per engine and size.`)
+  log(`Overhead study: sizes ${sizes.join(', ')}; warm-up until steady + ${TIMED} timed runs per engine and size.`)
 
   // ---- One-off costs ----
   const gpuSetup: number[] = []
@@ -119,7 +150,7 @@ export async function runOverheadStudy(): Promise<{ info: Record<string, unknown
     const line: string[] = []
     for (const e of engines) {
       if (e.name === 'wasm-1t' && n > 1024) continue // too slow, adds nothing
-      for (let i = 0; i < WARMUP; i++) await e.run(A, B, n)
+      await warmUp(() => e.run(A, B, n))
       for (let i = 1; i <= TIMED; i++) {
         const r = await e.run(A, B, n)
         rows.push({ engine: e.name, n, run: i, ...r } as PhaseRow)
@@ -128,7 +159,7 @@ export async function runOverheadStudy(): Promise<{ info: Record<string, unknown
     }
     for (const e of normal) {
       if (e.name === 'wasm-1t' && n > 1024) continue
-      for (let i = 0; i < WARMUP; i++) await e.run(A, B, n)
+      await warmUp(() => e.run(A, B, n))
       const times: number[] = []
       for (let i = 0; i < TIMED; i++) { times.push(await e.run(A, B, n)); await breathe() }
       ;(fitPoints[e.name] ??= []).push({ n, ms: median(times) })
@@ -176,12 +207,14 @@ export async function runOverheadStudy(): Promise<{ info: Record<string, unknown
     log(`  calibration at n = ${n}: ${f(calMs)} ms = the time of ${f(calMs / best)} runs on the best single engine`)
   }
 
+  const gpuSpeed = await gpuSpeedTest(T)
+
   // 3. Bytes copied per run, from the code (not measured): A and B go into Wasm memory
   //    AND to the GPU; C comes back from the GPU, out of Wasm, and is merged.
   const bytes = sizes.map((n) => ({ n, upload_mb: (2 * n * n * 4 * 2) / 1e6, download_mb: (n * n * 4 * 2) / 1e6 }))
 
-  const info = { date: new Date().toISOString(), userAgent: navigator.userAgent, cpuThreads: T, warmupRuns: WARMUP, timedRuns: TIMED, sizes }
-  const extras = { gpuSetupMs: gpuSetup, wasmInitMs: wasmInitMs(), controllerUsPerRun: controllerUs, calibration, bytes }
+  const info = { date: new Date().toISOString(), userAgent: navigator.userAgent, cpuThreads: T, warmupRuns: 'until steady', timedRuns: TIMED, sizes }
+  const extras = { gpuSetupMs: gpuSetup, wasmInitMs: wasmInitMs(), controllerUsPerRun: controllerUs, calibration, bytes, gpuSpeed }
   log('Overhead study done.')
   return { info, rows, fits, extras }
 }

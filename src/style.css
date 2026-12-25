@@ -62,7 +62,7 @@ fieldset:disabled label { cursor: default; opacity: 0.6; }
 .lanes .track { background: var(--stone); }
 .lanes .bar { height: 28px; min-width: 0; }
 #demo-trace:empty, #demo-trace-note:empty { display: none; }
-#demo-trace div { flex: 0 0 calc((100% - 28px) / 15); }
+#demo-trace b { width: 14px; }
 #demo-verdict { color: var(--navy); font-weight: 600; font-size: 18px; }
 
 /* Checks */

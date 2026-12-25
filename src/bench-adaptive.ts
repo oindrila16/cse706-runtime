@@ -52,6 +52,9 @@ const fmt = (x: number | null, width: number) => (x === null ? '-' : x.toFixed(2
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`
 const breathe = () => new Promise((resolve) => setTimeout(resolve, 0))
 
+// A trial: a run with another option than the current mode (see AdaptivePolicy).
+const isTrial = (mode: string, share: number) => mode !== (share === 0 ? 'cpu-only' : share === 1 ? 'gpu-only' : 'split')
+
 export async function runAdaptiveBenchmark(sizesOverride?: number[]): Promise<{ rows: AdaptiveRow[]; info: Record<string, unknown> }> {
   await initWasm()
   const gpu = await initGpu()
@@ -101,20 +104,26 @@ export async function runAdaptiveBenchmark(sizesOverride?: number[]): Promise<{ 
         `CPU done ${fmt(cal.cpuDoneMs, 0)} ms -> start at GPU share ${pct(splitter.share)}`)
     log(' run  mode      GPU share  total ms  GPU done  CPU done  check')
 
+    // Week seven: do all the runs first and check the answers afterwards. Checking in
+    // between made the GPU wait, which slowed down the next run (the fixed runs had no such wait).
     let wrong = 0
+    const outs: { out: Awaited<ReturnType<typeof splitter.run>>; gpuRate: number | null; cpuRate: number | null }[] = []
     for (let i = 1; i <= ADAPTIVE_RUNS; i++) {
       const out = await splitter.run(A, B, n, n, n)
+      outs.push({ out, gpuRate: splitter.controller.gpuRate, cpuRate: splitter.controller.cpuRate })
+      await breathe()
+    }
+    for (const [k, { out, gpuRate, cpuRate }] of outs.entries()) {
+      const i = k + 1
       const ok = reference ? compare(out.C, reference, n).ok : true
       if (!ok) wrong++
       rows.push({ mode: 'adaptive', adaptive_mode: out.mode, M: n, K: n, N: n, run: i, gpu_share: out.share,
         gpu_rows: out.gpuRows, cpu_rows: out.cpuRows, total_ms: out.totalMs,
         gpu_done_ms: out.gpuDoneMs, cpu_done_ms: out.cpuDoneMs,
-        gpu_rate: splitter.controller.gpuRate, cpu_rate: splitter.controller.cpuRate })
-      const kind = out.mode !== 'split' && out.share > 0 && out.share < 1 ? 'probe'
-        : out.mode === 'split' && (out.share === 0 || out.share === 1) ? 'check' : out.mode // week seven: end check
+        gpu_rate: gpuRate, cpu_rate: cpuRate })
+      const kind = isTrial(out.mode, out.share) ? 'trial' : out.mode
       log(`${String(i).padStart(4)}  ${kind.padEnd(8)} ${pct(out.share).padStart(10)} ${fmt(out.totalMs, 9)} ${fmt(out.gpuDoneMs, 9)}` +
           ` ${fmt(out.cpuDoneMs, 9)}  ${ok ? 'OK' : 'WRONG'}`)
-      await breathe()
     }
 
     const mine = rows.filter((x) => x.mode === 'adaptive' && x.M === n)
@@ -127,8 +136,7 @@ export async function runAdaptiveBenchmark(sizesOverride?: number[]): Promise<{ 
     const finalMode = splitter.mode
     const steady = (x: AdaptiveRow) => x.adaptive_mode === finalMode &&
       (finalMode !== 'split' || Math.abs(x.gpu_share - settledShare) <= 0.02)
-    const isProbe = (x: AdaptiveRow) => (x.adaptive_mode !== 'split' && x.gpu_share > 0 && x.gpu_share < 1) ||
-      (x.adaptive_mode === 'split' && (x.gpu_share === 0 || x.gpu_share === 1)) // week seven: end checks count like probes
+    const isProbe = (x: AdaptiveRow) => isTrial(x.adaptive_mode, x.gpu_share)
     const settledAfter = mine.findIndex((_, i) => mine.slice(i).every((x) => isProbe(x) || steady(x))) + 1
     const ratio = settledMs / best.total
 

@@ -1,17 +1,20 @@
 // The "Live demo" box: pick a matrix size, press the button, and the same multiply
 // is done by the CPU alone, the GPU alone and the adaptive runtime.
 //
-// The three take turns (running them together would slow each other down). The race
-// on the page is a slow-motion replay, drawn only after all the timing is finished.
+// They run one after the other, each in its own block of runs, like the benchmarks.
+// The first version of this demo took turns (CPU, GPU, adaptive, CPU, ...). That was
+// unfair to the GPU: it slows down unless it runs steadily (see steady.ts), so at
+// 1024 it looked more than twice as slow as in the benchmarks.
+// The race on the page is a slow-motion replay, drawn after all the timing is finished.
 import { randomMatrix, compare } from './matrix.ts'
 import { initWasm, maxThreads } from './mm-wasm.ts'
 import { initGpu } from './mm-gpu.ts'
 import { matmulSplit } from './split.ts'
 import { AdaptiveSplitter } from './adaptive.ts'
+import { median, warmUp } from './steady.ts'
 
-const TIMED_RUNS = 5     // each time shown is the median of 5 runs
-const LEARNING_RUNS = 10 // the adaptive runtime's first runs, not timed
-                         // (15 columns in style.css = 10 + 5)
+const TIMED_RUNS = 10    // each time shown is the median of 10 runs, as in the benchmarks
+const ADAPTIVE_RUNS = 20 // adaptive runs after its calibration; the last 10 are the timed ones
 const REPLAY_MS = 3000   // how long the slowest bar takes to grow
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!
@@ -19,13 +22,8 @@ const button = $<HTMLButtonElement>('#demo-run')
 const sizeBox = $<HTMLFieldSetElement>('#demo-sizes')
 const status = $('#demo-status')
 const show = (x: number) => `${x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)} ms`
-const pause = () => new Promise((resolve) => setTimeout(resolve, 20)) // lets the page redraw between runs
-
-function median(values: number[]): number {
-  const s = [...values].sort((x, y) => x - y)
-  const mid = Math.floor(s.length / 2)
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
-}
+const pause = () => new Promise((resolve) => setTimeout(resolve, 50)) // lets the page redraw, only between blocks
+const breathe = () => new Promise((resolve) => setTimeout(resolve, 0)) // between runs, as in the benchmarks
 
 // ---- The button works only when all checks have passed and no experiment is running ----
 
@@ -56,10 +54,10 @@ function clearLanes(): void {
   $('#demo-verdict').hidden = true
 }
 
-function addTrace(share: number): void {
-  const col = document.createElement('div')
-  col.innerHTML = `<i class="gpu" style="flex:${share}"></i><i class="cpu" style="flex:${1 - share}"></i>`
-  $('#demo-trace').append(col)
+function drawTrace(learning: number[], after: number[]): void {
+  const col = (share: number) => `<div><i class="gpu" style="flex:${share}"></i><i class="cpu" style="flex:${1 - share}"></i></div>`
+  $('#demo-trace').innerHTML = learning.map(col).join('') + '<b></b>' + after.map(col).join('')
+  $('#demo-trace-note').textContent = `Each column is one adaptive run. Before the gap: it tries GPU only, CPU only and splitting (${learning.length} runs). After it: what it chose (${after.length} runs).`
 }
 
 // All bars grow at the same speed, so the fastest one stops first.
@@ -81,9 +79,9 @@ function verdict(n: number, cpu: number, gpu: number, adaptive: number, mode: st
     // It did the same work as one of the other two bars, so compare those two, not the timing noise.
     const [name, mine, otherName, other] = mode === 'cpu-only' ? ['CPU', cpu, 'GPU', gpu] : ['GPU', gpu, 'CPU', cpu]
     const start = `At ${n} × ${n}, the runtime chose not to split and gave every row to the ${name}.`
-    return mine <= other
-      ? `${start} Here the ${name} alone is ${(other / mine).toFixed(1)} times as fast as the ${otherName} alone.`
-      : `${start} This time the ${otherName} alone was faster, so that was not the best choice.`
+    if (mine > other * 1.05) return `${start} This time the ${otherName} alone was faster, so that was not the best choice.`
+    if (other <= mine * 1.05) return `${start} Here the CPU alone and the GPU alone are about equally fast.`
+    return `${start} Here the ${name} alone is ${(other / mine).toFixed(1)} times as fast as the ${otherName} alone.`
   }
   const best = Math.min(cpu, gpu)
   const bestName = cpu <= gpu ? 'CPU alone' : 'GPU alone'
@@ -107,41 +105,44 @@ async function runDemo(n: number): Promise<void> {
   const A = randomMatrix(n, n, seed)
   const B = randomMatrix(n, n, seed + 1)
 
-  // First the runtime warms everything up and learns. Each column is one run.
-  status.textContent = 'Adaptive: trying each option'
+  // One engine alone: warm up until its time is steady, then the timed runs back to back.
+  const alone = async (name: string, share: number) => {
+    status.textContent = `${name}: warming up, then ${TIMED_RUNS} timed runs`
+    await pause()
+    const run = () => matmulSplit(A, B, n, n, n, share, threads)
+    await warmUp(run)
+    const times: number[] = []
+    let C: Float32Array | null = null
+    for (let i = 0; i < TIMED_RUNS; i++) {
+      const r = await run()
+      times.push(r.totalMs)
+      C = r.C
+      await breathe()
+    }
+    return { ms: median(times), C: C! }
+  }
+  const cpu = await alone('CPU only', 0)
+  const gpu = await alone('GPU only', 1)
+
+  status.textContent = 'Adaptive: trying GPU only, CPU only and splitting, then choosing'
   await pause()
   const splitter = new AdaptiveSplitter(threads)
-  await splitter.calibrate(A, B, n, n, n)
-  $('#demo-trace-note').textContent = `How the adaptive runtime shared the rows in its ${LEARNING_RUNS + TIMED_RUNS} runs, first to last`
-  const adaptiveRun = async () => {
-    const r = await splitter.run(A, B, n, n, n)
-    addTrace(r.gpuRows / n)
-    return r
-  }
-  for (let i = 1; i <= LEARNING_RUNS; i++) {
-    status.textContent = `Adaptive: learning, run ${i} of ${LEARNING_RUNS}`
-    await pause()
-    await adaptiveRun()
+  const learning: number[] = []
+  await splitter.calibrate(A, B, n, n, n, 1, (r) => learning.push(r.gpuRows / n))
+  const runs: Awaited<ReturnType<typeof splitter.run>>[] = []
+  for (let i = 0; i < ADAPTIVE_RUNS; i++) {
+    runs.push(await splitter.run(A, B, n, n, n))
+    await breathe()
   }
 
-  // Then the timed rounds. All three take a turn in each round, so they get the same conditions.
-  const times = { cpu: [] as number[], gpu: [] as number[], adaptive: [] as number[] }
-  const shares: number[] = []
-  let same = true
-  for (let i = 1; i <= TIMED_RUNS; i++) {
-    status.textContent = `Timing all three: round ${i} of ${TIMED_RUNS}`
-    await pause()
-    const c = await matmulSplit(A, B, n, n, n, 0, threads)
-    const g = await matmulSplit(A, B, n, n, n, 1, threads)
-    const a = await adaptiveRun()
-    times.cpu.push(c.totalMs)
-    times.gpu.push(g.totalMs)
-    times.adaptive.push(a.totalMs)
-    shares.push(a.gpuRows / n)
-    if (!compare(g.C, c.C, n).ok || !compare(a.C, c.C, n).ok) same = false
-  }
-  const cpuMs = median(times.cpu), gpuMs = median(times.gpu), adaptiveMs = median(times.adaptive)
-  const share = splitter.mode === 'cpu-only' ? 0 : splitter.mode === 'gpu-only' ? 1 : median(shares)
+  // The answers are checked after all the timing, so checking doesn't slow any run down.
+  status.textContent = 'Checking the answers'
+  await pause()
+  const same = compare(gpu.C, cpu.C, n).ok && runs.every((r) => compare(r.C, cpu.C, n).ok)
+  drawTrace(learning, runs.map((r) => r.gpuRows / n))
+  const last = runs.slice(-TIMED_RUNS)
+  const cpuMs = cpu.ms, gpuMs = gpu.ms, adaptiveMs = median(last.map((r) => r.totalMs))
+  const share = splitter.mode === 'cpu-only' ? 0 : splitter.mode === 'gpu-only' ? 1 : median(last.map((r) => r.gpuRows / n))
 
   const lanes: Lane[] = [
     { id: 'cpu', ms: cpuMs, share: 0 },

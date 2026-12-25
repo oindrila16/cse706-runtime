@@ -106,7 +106,7 @@ function runControllerCheck(): boolean {
 
   // 5. Splitting doesn't pay: the GPU needs 20 ms just to get going, while the
   //    CPU does all 256 rows in about 5 ms. The policy should settle on CPU only,
-  //    trying a split now and then (every 10th run) in case things change.
+  //    trying another option now and then in case things change.
   {
     const sim: Sim = { M: 256, gpuSpeed: 20, cpuSpeed: 50, gpuStartMs: 20, cpuStartMs: 0.2, noise: 0.05, rand: makeRandom(5) }
     const p = new AdaptivePolicy()

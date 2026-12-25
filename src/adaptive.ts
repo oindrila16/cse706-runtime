@@ -11,6 +11,7 @@
 //   3. a dead band: changes smaller than 1 point are ignored
 // Together these stop the share from bouncing up and down (oscillating).
 import { matmulSplit, type SplitResult } from './split.ts'
+import { isSteady, steadyMs, median, MAX_STEADY, MIN_STEADY, MIN_STEADY_OTHER } from './steady.ts'
 
 export type ControllerOptions = {
   startShare: number // GPU share for the calibration run
@@ -112,42 +113,43 @@ function smooth(old: number | null, fresh: number | null, a: number): number | n
 //
 // Modes:
 //   'split'     use the controller's share
-//   'cpu-only'  share 0      } every probeEvery runs it tries one split run
-//   'gpu-only'  share 1      } to see whether splitting has become worth it
+//   'cpu-only'  share 0
+//   'gpu-only'  share 1
+// Now and then it tries another mode for a few runs, to see whether that has become better.
 
 export type Mode = 'split' | 'cpu-only' | 'gpu-only'
 
 export type PolicyOptions = {
-  minSplitRuns: number  // split runs to wait (for the share to settle) before judging the split
-  margin: number        // switch to one side only if it is this much faster (0.05 = 5%)
-  probeEvery: number    // while on one side only, try a split run this often...
-  maxProbeEvery: number // ...doubling the wait after each probe that loses, up to this
-  endCheckEvery: number // while splitting, re-time the faster "one side only" option this often
+  minSplitRuns: number  // split runs at the start (for the share and the GPU to settle) before judging the split
+  margin: number        // another option must be this much faster to be chosen (0.05 = 5%)
+  probeEvery: number    // try another option after this many normal runs...
+  maxProbeEvery: number // ...doubling the wait after each trial that loses, up to this
+  changed: number       // the current option got this many times slower: try the others now
 }
 
-// Week seven: maxProbeEvery and endCheckEvery are new. Both come from the first
-// real-GPU results:
-//  - At 2048 the runtime correctly went GPU only (~50 ms a run), but every 10th run
-//    was a split probe that cost 130 to 163 ms. Probing less often after each probe
-//    that loses (10, 20, 40, 80 runs) keeps the safety net but cuts that cost.
-//  - At 1024, GPU only (6.5 ms) beat every split (about 10 ms), yet the runtime kept
-//    splitting for all 20 runs. It timed GPU only ONCE during calibration, and while
-//    splitting it never looked again, so one slow calibration run decided everything.
-//    Now calibration takes the median of 3 runs, and while splitting the runtime
-//    re-times the faster one-side option every endCheckEvery runs.
-export const DEFAULT_POLICY: PolicyOptions = { minSplitRuns: 5, margin: 0.05, probeEvery: 10, maxProbeEvery: 80, endCheckEvery: 10 }
+export const DEFAULT_POLICY: PolicyOptions = { minSplitRuns: 10, margin: 0.05, probeEvery: 20, maxProbeEvery: 160, changed: 1.3 }
 
+const OPTIONS: Mode[] = ['cpu-only', 'gpu-only', 'split']
+const SETTLE = 10 // runs after a switch or a trial before the current option's time is trusted (longer if it is still speeding up)
+const minRuns = (option: Mode) => (option === 'gpu-only' ? MIN_STEADY : MIN_STEADY_OTHER)
+
+// Week seven bug fix (bug 10): options are judged by TRIALS, not by single runs.
+// The first version checked "GPU only" with one run in between split runs. The GPU is
+// slow in such a run (see steady.ts), so at 1024 the policy believed GPU only took 15 ms
+// when it really takes 6.5 ms, and kept splitting or went to CPU only. A trial repeats
+// one option until its time is steady, and only then compares it.
 export class AdaptivePolicy {
   readonly controller: SplitController
   readonly popts: PolicyOptions
   mode: Mode = 'split'
-  splitMs: number | null = null   // smoothed total time of split runs
-  cpuOnlyMs: number | null = null // smoothed total time with share 0
-  gpuOnlyMs: number | null = null // smoothed total time with share 1
-  probeInterval: number           // current wait between probes (grows after losing probes)
+  probeInterval: number // current wait between trials (grows after trials that lose)
+  private ms: Record<Mode, number | null> = { 'cpu-only': null, 'gpu-only': null, split: null } // steady times
+  private trial: { option: Mode; times: number[] } | null = null
+  private queue: Mode[] = []    // options still to try after the current trial
+  private recent: number[] = [] // the current option's times since the last switch or trial (the last 30)
+  private runs = 0              // normal runs since the last switch or trial
   private splitRuns = 0
-  private sinceProbe = 0
-  private sinceEndCheck = 0
+  private lastTried: Mode = 'cpu-only'
 
   constructor(opts: Partial<ControllerOptions> = {}, popts: Partial<PolicyOptions> = {}) {
     this.controller = new SplitController(opts)
@@ -155,70 +157,109 @@ export class AdaptivePolicy {
     this.probeInterval = this.popts.probeEvery
   }
 
-  // Calibration: CPU-only time, GPU-only time, and one split run at the start share.
-  calibrate(cpuOnlyMs: number, gpuOnlyMs: number, split: Measurement): void {
-    this.cpuOnlyMs = cpuOnlyMs
-    this.gpuOnlyMs = gpuOnlyMs
-    this.controller.calibrate(split)
-  }
+  get cpuOnlyMs(): number | null { return this.ms['cpu-only'] }
+  get gpuOnlyMs(): number | null { return this.ms['gpu-only'] }
+  get splitMs(): number | null { return this.ms.split }
 
-  // The faster "one side only" option, as far as we know.
-  private endMode(): Mode {
-    return (this.cpuOnlyMs ?? Infinity) <= (this.gpuOnlyMs ?? Infinity) ? 'cpu-only' : 'gpu-only'
+  // True until enough split runs are in to compare splitting with one side only.
+  get calibrating(): boolean { return this.splitRuns < this.popts.minSplitRuns }
+
+  // Calibration: steady CPU-only and GPU-only times, and one split run at the start share.
+  calibrate(cpuOnlyMs: number, gpuOnlyMs: number, split: Measurement): void {
+    this.ms['cpu-only'] = cpuOnlyMs
+    this.ms['gpu-only'] = gpuOnlyMs
+    this.controller.calibrate(split)
   }
 
   // The GPU share to use for the next run.
   nextShare(): number {
-    if (this.mode === 'split') {
-      // Every endCheckEvery split runs: one run on the faster side alone, to keep its time fresh.
-      if (this.sinceEndCheck >= this.popts.endCheckEvery) return this.endMode() === 'cpu-only' ? 0 : 1
-      return this.controller.share
-    }
-    if (this.sinceProbe >= this.probeInterval) return this.controller.share // a probe
-    return this.mode === 'cpu-only' ? 0 : 1
+    const option = this.trial?.option ?? this.mode
+    return option === 'cpu-only' ? 0 : option === 'gpu-only' ? 1 : this.controller.share
   }
 
-  // After each run: learn from it, then maybe change mode.
-  record(share: number, m: Measurement & { totalMs: number }): void {
-    const a = this.controller.opts.smoothing
-    // Week seven bug fix: decide what kind of run this was from the rows each side
-    // really got, not from the share asked for (a tiny share can round to 0 rows).
-    if (m.gpuRows === 0 || m.cpuRows === 0) share = m.gpuRows === 0 ? 0 : 1
-    const isSplit = share > 0 && share < 1
-    if (share === 0) this.cpuOnlyMs = smooth(this.cpuOnlyMs, m.totalMs, a)
-    else if (share === 1) this.gpuOnlyMs = smooth(this.gpuOnlyMs, m.totalMs, a)
-    else {
-      this.controller.update(m)
-      this.splitMs = smooth(this.splitMs, m.totalMs, a)
+  // After each run: learn from it, then maybe start or finish a trial.
+  record(_share: number, m: Measurement & { totalMs: number }): void {
+    if (m.gpuRows > 0 && m.cpuRows > 0) this.controller.update(m)
+
+    if (this.calibrating) {
       this.splitRuns++
+      this.keep(m.totalMs)
+      if (this.calibrating) return
+      const split = this.ms.split = median(this.recent.slice(-5))
+      const end: Mode = (this.cpuOnlyMs ?? Infinity) <= (this.gpuOnlyMs ?? Infinity) ? 'cpu-only' : 'gpu-only'
+      this.choose(split > (this.ms[end] ?? Infinity) * (1 + this.popts.margin) ? end : 'split')
+      return
     }
 
-    const endMode = this.endMode()
-    const endMs = Math.min(this.cpuOnlyMs ?? Infinity, this.gpuOnlyMs ?? Infinity)
-    if (this.mode === 'split') {
-      if (isSplit) this.sinceEndCheck++
-      else this.sinceEndCheck = 0 // that was the end check
-      // Give the share time to settle, then compare.
-      if (this.splitRuns >= this.popts.minSplitRuns && this.splitMs !== null &&
-          this.splitMs > endMs * (1 + this.popts.margin)) {
-        this.mode = endMode
-        this.sinceProbe = 0
-        this.probeInterval = this.popts.probeEvery
-      }
-    } else if (isSplit) { // a probe
-      this.sinceProbe = 0
-      if (this.splitMs !== null && this.splitMs < endMs) {
-        this.mode = 'split' // splitting is now faster
-        this.sinceEndCheck = 0
-        this.probeInterval = this.popts.probeEvery
-      } else {
-        this.mode = endMode
-        this.probeInterval = Math.min(this.popts.maxProbeEvery, this.probeInterval * 2) // lost: wait longer next time
-      }
-    } else {
-      this.sinceProbe++
-      this.mode = endMode // stay on one side (the faster one)
+    if (this.trial) {
+      this.finishTrial(this.trial, m.totalMs)
+      return
     }
+
+    // A normal run with the current option.
+    this.runs++
+    this.keep(m.totalMs)
+    if (this.runs < SETTLE || !isSteady(this.recent, minRuns(this.mode))) return
+    const now = median(this.recent.slice(-5))
+    const before = this.ms[this.mode]
+    this.ms[this.mode] = now
+    const others = OPTIONS.filter((o) => o !== this.mode)
+    if (before !== null && now > before * this.popts.changed) {
+      this.probeInterval = this.popts.probeEvery // something changed: look at both others now
+      this.queue = others
+      this.nextTrial()
+    } else if (this.runs >= this.probeInterval) {
+      this.queue = [others.find((o) => o !== this.lastTried) ?? others[0]] // take turns
+      this.nextTrial()
+    }
+  }
+
+  private keep(ms: number): void {
+    this.recent.push(ms)
+    if (this.recent.length > MAX_STEADY) this.recent.shift()
+  }
+
+  private choose(mode: Mode): void {
+    this.mode = mode
+    this.runs = 0
+    this.recent = []
+  }
+
+  private nextTrial(): void {
+    const option = this.queue.shift()
+    this.trial = option ? { option, times: [] } : null
+    if (option) this.lastTried = option
+  }
+
+  private finishTrial(trial: { option: Mode; times: number[] }, ms: number): void {
+    trial.times.push(ms)
+    const current = this.ms[this.mode] ?? Infinity
+    // Two runs that are both 3x slower: no need to go on (the GPU's slow state costs less than that).
+    const hopeless = trial.times.length >= 2 && Math.min(...trial.times) > 3 * current
+    if (!hopeless && !isSteady(trial.times, minRuns(trial.option))) return
+    const got = this.ms[trial.option] = steadyMs(trial.times)
+    if (got < current * (1 - this.popts.margin)) {
+      this.probeInterval = this.popts.probeEvery
+      this.choose(trial.option)
+    } else {
+      this.probeInterval = Math.min(this.popts.maxProbeEvery, this.probeInterval * 2)
+      this.choose(this.mode)
+    }
+    this.nextTrial() // only if more options are waiting
+  }
+}
+
+// The calibration, one run at a time: it hands out the share to use and takes back the
+// timing. (Written like this so the bug checks can run the same steps on a pretend computer.)
+//   1. GPU only until steady   2. CPU only until steady   3. ten split runs
+export function* calibrationSteps(policy: AdaptivePolicy): Generator<number, void, Measurement & { totalMs: number }> {
+  const gpu: number[] = [], cpu: number[] = []
+  while (!isSteady(gpu)) gpu.push((yield 1).totalMs)
+  while (!isSteady(cpu, MIN_STEADY_OTHER) && !(cpu.length >= 2 && Math.min(...cpu) > 3 * steadyMs(gpu))) cpu.push((yield 0).totalMs)
+  policy.calibrate(steadyMs(cpu), steadyMs(gpu), yield policy.controller.opts.startShare)
+  while (policy.calibrating) {
+    const share = policy.nextShare()
+    policy.record(share, yield share)
   }
 }
 
@@ -241,23 +282,25 @@ export class AdaptiveSplitter {
   get mode(): Mode { return this.policy.mode }
 
   // Warm-up runs at share 0, 1 and the start share (not measured: the first runs
-  // include one-off setup costs), then one measured run of each for calibration.
-  // Returns the calibration split run.
-  // Week seven: CPU only and GPU only are timed `calRuns` times (default 3) and the
-  // median is used, so one slow run can't decide the mode (see DEFAULT_POLICY).
-  async calibrate(A: Float32Array, B: Float32Array, M: number, K: number, N: number, warmups = 1, calRuns = 3): Promise<AdaptiveStep> {
+  // include one-off setup costs), then the calibration steps above.
+  // Returns the first calibration split run. onRun is told about every calibration run.
+  async calibrate(A: Float32Array, B: Float32Array, M: number, K: number, N: number, warmups = 1,
+                  onRun?: (r: SplitResult) => void): Promise<AdaptiveStep> {
     const s = this.controller.opts.startShare
     for (let i = 0; i < warmups; i++) {
       for (const share of [0, 1, s]) await matmulSplit(A, B, M, K, N, share, this.threads)
     }
-    const cpuTimes: number[] = [], gpuTimes: number[] = []
-    for (let i = 0; i < calRuns; i++) {
-      cpuTimes.push((await matmulSplit(A, B, M, K, N, 0, this.threads)).totalMs)
-      gpuTimes.push((await matmulSplit(A, B, M, K, N, 1, this.threads)).totalMs)
+    const steps = calibrationSteps(this.policy)
+    let first: SplitResult | null = null
+    let step = steps.next()
+    while (!step.done) {
+      const share = step.value
+      const r = await matmulSplit(A, B, M, K, N, share, this.threads)
+      onRun?.(r)
+      if (share > 0 && share < 1) first ??= r
+      step = steps.next(r)
     }
-    const split = await matmulSplit(A, B, M, K, N, s, this.threads)
-    this.policy.calibrate(middle(cpuTimes), middle(gpuTimes), split)
-    return { ...split, share: s, mode: 'split' }
+    return { ...first!, share: s, mode: 'split' }
   }
 
   // One multiply with whatever the policy picks. Afterwards it learns from the timing.
@@ -268,10 +311,4 @@ export class AdaptiveSplitter {
     this.policy.record(share, r)
     return { ...r, share, mode }
   }
-}
-
-function middle(values: number[]): number {
-  const v = [...values].sort((x, y) => x - y)
-  const i = Math.floor(v.length / 2)
-  return v.length % 2 ? v[i] : (v[i - 1] + v[i]) / 2
 }

@@ -14,14 +14,15 @@
 //
 // Part B, interference. The adaptive runtime's real advantage over a fixed split is
 // that it reacts when conditions change. Halfway through, the page starts busy
-// background workers that hog the CPU, then stops them. Each round runs adaptive,
-// the best fixed split (chosen before the load), CPU only and GPU only, one after
-// the other, so all four see the same conditions.
+// background workers that hog the CPU, then stops them. In each phase it runs adaptive,
+// the best fixed split (chosen before the load), CPU only and GPU only, each in its own
+// block of runs. (The first version took turns run by run. That kept the GPU in its slow
+// state, see steady.ts, so "GPU only" looked more than twice as slow as it is.)
 //
 // Settings in the address:
 //   ?wsizes=128,256,512,1024,2048   sizes for part A
 //   ?isize=1024                     size for part B
-//   ?rounds=20                      rounds per phase in part B (quiet, busy, quiet)
+//   ?rounds=40                      rounds per phase in part B (quiet, busy, quiet)
 //   ?load=<CPU threads>             busy workers in part B
 import { log } from './log.ts'
 import { randomMatrix } from './matrix.ts'
@@ -29,10 +30,10 @@ import { initWasm, maxThreads } from './mm-wasm.ts'
 import { initGpu } from './mm-gpu.ts'
 import { matmulSplit } from './split.ts'
 import { AdaptiveSplitter } from './adaptive.ts'
-import { fitLine, median, flops } from './overheads.ts'
+import { fitLine, flops } from './overheads.ts'
+import { median, warmUp } from './steady.ts'
 
 const SHARES = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1]
-const WARMUP = 2
 const TIMED = 5
 const MARGIN = 0.05 // a split must be 5% faster than the best single engine to count as the winner
 
@@ -96,13 +97,13 @@ async function decisionMap(T: number) {
   const sizes = listParam('wsizes', [128, 256, 512, 1024, 2048])
   const threadList = [...new Set([1, 2, 4, T])].filter((t) => t <= T).sort((a, b) => a - b)
   log(`Part A: decision map. Sizes ${sizes.join(', ')}; CPU threads ${threadList.join(', ')}; ` +
-      `GPU shares ${SHARES.map(pct).join(', ')}; ${WARMUP} warm-up + ${TIMED} timed runs each.`)
+      `GPU shares ${SHARES.map(pct).join(', ')}; warm-up until steady + ${TIMED} timed runs each.`)
   const rows: GridRow[] = []
   for (const threads of threadList) {
     for (const n of sizes) {
       const A = randomMatrix(n, n, 1), B = randomMatrix(n, n, 2)
       for (const share of SHARES) {
-        for (let i = 0; i < WARMUP; i++) await matmulSplit(A, B, n, n, n, share, threads)
+        await warmUp(() => matmulSplit(A, B, n, n, n, share, threads))
         for (let i = 1; i <= TIMED; i++) {
           const r = await matmulSplit(A, B, n, n, n, share, threads)
           rows.push({ threads, n, share, run: i, total_ms: r.totalMs, gpu_own_ms: r.gpuOwnMs, cpu_own_ms: r.cpuOwnMs, merge_ms: r.mergeMs })
@@ -170,7 +171,7 @@ function startBusyWorkers(count: number): Worker[] {
 
 async function interference(T: number) {
   const n = intParam('isize', 1024)
-  const rounds = intParam('rounds', 20)
+  const rounds = intParam('rounds', 40)
   const load = intParam('load', T)
   const A = randomMatrix(n, n, 1), B = randomMatrix(n, n, 2)
   log(`Part B: interference at n = ${n}. ${rounds} rounds quiet, ${rounds} with ${load} busy background workers, ${rounds} quiet again.`)
@@ -178,7 +179,7 @@ async function interference(T: number) {
   // Best fixed share before any load.
   const sweep: { share: number; ms: number }[] = []
   for (const share of SHARES) {
-    for (let i = 0; i < WARMUP; i++) await matmulSplit(A, B, n, n, n, share, T)
+    await warmUp(() => matmulSplit(A, B, n, n, n, share, T))
     const t: number[] = []
     for (let i = 0; i < TIMED; i++) t.push((await matmulSplit(A, B, n, n, n, share, T)).totalMs)
     sweep.push({ share, ms: median(t) })
@@ -193,21 +194,27 @@ async function interference(T: number) {
   const rows: InterferenceRow[] = []
   let workers: Worker[] = []
   const phases: InterferenceRow['phase'][] = ['quiet-before', 'busy', 'quiet-after']
-  let round = 0
+  let done = 0 // rounds in the phases before this one
   try {
     for (const phase of phases) {
       if (phase === 'busy') workers = startBusyWorkers(load)
       if (phase === 'quiet-after') { workers.forEach((w) => w.terminate()); workers = [] }
-      for (let i = 0; i < rounds; i++) {
-        round++
+      // Adaptive goes first, straight after the change and without a warm-up, so the runs
+      // it needs to notice the change and react are counted.
+      for (let i = 1; i <= rounds; i++) {
         const ad = await splitter.run(A, B, n, n, n)
-        rows.push({ round, phase, strategy: 'adaptive', share: ad.share, total_ms: ad.totalMs, mode: ad.mode })
-        for (const [strategy, share] of [['fixed-best', bestFixed], ['cpu-only', 0], ['gpu-only', 1]] as [string, number][]) {
-          const r = await matmulSplit(A, B, n, n, n, share, T)
-          rows.push({ round, phase, strategy, share, total_ms: r.totalMs, mode: '' })
-        }
+        rows.push({ round: done + i, phase, strategy: 'adaptive', share: ad.gpuRows / n, total_ms: ad.totalMs, mode: ad.mode })
         await breathe()
       }
+      for (const [strategy, share] of [['fixed-best', bestFixed], ['cpu-only', 0], ['gpu-only', 1]] as [string, number][]) {
+        await warmUp(() => matmulSplit(A, B, n, n, n, share, T))
+        for (let i = 1; i <= rounds; i++) {
+          const r = await matmulSplit(A, B, n, n, n, share, T)
+          rows.push({ round: done + i, phase, strategy, share, total_ms: r.totalMs, mode: '' })
+          await breathe()
+        }
+      }
+      done += rounds
       const m = (s: string) => median(rows.filter((x) => x.phase === phase && x.strategy === s).map((x) => x.total_ms))
       const shares = rows.filter((x) => x.phase === phase && x.strategy === 'adaptive').map((x) => x.share)
       log(`  ${phase.padEnd(12)}: adaptive ${f(m('adaptive'))} ms (share now ${pct(shares[shares.length - 1])}), fixed ${pct(bestFixed)} ${f(m('fixed-best'))}, ` +
@@ -222,7 +229,7 @@ async function interference(T: number) {
     return { phase, adaptive: m('adaptive'), fixed: m('fixed-best'), cpu: m('cpu-only'), gpu: m('gpu-only'), oracle, adaptiveVsOracle: m('adaptive') / oracle }
   })
   for (const s of summary) log(`  ${s.phase}: adaptive is ${s.adaptiveVsOracle.toFixed(2)}x the best fixed option in that phase`)
-  return { n, rounds, load, bestFixed, sweep, rows, summary }
+  return { n, rounds, load, bestFixed, sweep, rows, summary, ownBlocks: true }
 }
 
 // ---------------------------------------------------------------------------
@@ -235,6 +242,6 @@ export async function runWhenStudy() {
   const grid = await decisionMap(T)
   const inter = await interference(T)
   log(`When-to-split study done in ${((performance.now() - t0) / 1000).toFixed(0)} s.`)
-  const info = { date: new Date().toISOString(), userAgent: navigator.userAgent, cpuThreads: T, warmupRuns: WARMUP, timedRuns: TIMED, margin: MARGIN }
+  const info = { date: new Date().toISOString(), userAgent: navigator.userAgent, cpuThreads: T, warmupRuns: 'until steady', timedRuns: TIMED, margin: MARGIN }
   return { info, grid, interference: inter }
 }

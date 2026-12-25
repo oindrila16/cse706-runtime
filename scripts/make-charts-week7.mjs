@@ -296,6 +296,11 @@ if (over) {
     `- Loading Wasm and starting its workers: ${f2(ex.wasmInitMs)} ms (once per page).`,
     `- The adaptive controller's arithmetic: ${ex.controllerUsPerRun.toFixed(2)} µs per run.`)
   for (const c of ex.calibration) md.push(`- Calibration at n = ${c.n}: ${f2(c.calibration_ms)} ms, the time of ${f2(c.runs_worth)} runs on the best single engine.`)
+  if (ex.gpuSpeed?.length) {
+    md.push('', '### Does the GPU keep its speed?', '', `The same GPU-only multiply at n = ${ex.gpuSpeed[0].n}, median ms.`, '',
+      '| What came just before | Total | Shader only |', '|---|---|---|')
+    for (const r of ex.gpuSpeed) md.push(`| ${r.situation} | ${f2(r.total_ms)} | ${r.shader_ms === null ? '-' : f2(r.shader_ms)} |`)
+  }
   md.push('')
   const half = (data) => data.find((d) => d.parts[0].value >= 0.5)?.n
   const g50 = half(gpuData), w50 = half(wasmData)
@@ -355,7 +360,7 @@ if (when) {
   const sc = yScale(vals, { log: useLog })
   const xOf = (r) => PAD.left + 20 + ((r - rounds[0]) / (rounds[rounds.length - 1] - rounds[0] || 1)) * (plotW - 40)
   const p9 = frame({ title: 'What happens when another program hogs the CPU?', subtitle: `n = ${it.n}. Shaded: ${it.load} busy background workers running. Lower is better${useLog ? '; log scale' : ''}.`,
-    note: `${machine}. Each round runs all four options one after the other, so they see the same conditions.`, yLabel: 'Time per multiply, ms', yTicks: sc.ticks, y: sc.y,
+    note: `${machine}. ${it.ownBlocks ? 'Each option runs in its own block of runs, so the GPU is not slowed by turn-taking.' : 'Options took turns each round, which can slow the GPU down.'}`, yLabel: 'Time per multiply, ms', yTicks: sc.ticks, y: sc.y,
     tickFmt: (v) => String(+v.toPrecision(2)) })
   const busy = it.rows.filter((r) => r.phase === 'busy').map((r) => r.round)
   if (busy.length) {
@@ -364,7 +369,8 @@ if (when) {
     p9.push(`<text x="${((x1 + x2) / 2).toFixed(1)}" y="${PAD.top + 20}" font-size="16" text-anchor="middle" fill="${C.text2}">CPU busy</text>`)
   }
   legend(p9, strategies.map((s) => ({ label: s.label, color: s.color, kind: 'line' })))
-  const xt = rounds.filter((r) => r === 1 || r % 5 === 0).map((r) => ({ x: xOf(r), label: `${r}` }))
+  const xStep = rounds.length > 60 ? 20 : 5
+  const xt = rounds.filter((r) => r === 1 || r % xStep === 0).map((r) => ({ x: xOf(r), label: `${r}` }))
   xAxis(p9, xt, 'Round')
   for (const s of strategies) {
     const pts = it.rows.filter((r) => r.strategy === s.key).sort((a, b) => a.round - b.round).map((r) => `${xOf(r.round).toFixed(1)} ${sc.y(r.total_ms).toFixed(1)}`)

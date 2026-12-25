@@ -135,6 +135,7 @@ let runs: { mode: string; share: number; ok: boolean }[] = []
 let bestFixed: Bar | null = null
 let ends: Bar[] = []
 let items: string[] = []
+let speeds: string[] = []
 let cells: { threads: number; n: number; winner: string }[] = []
 
 function start(name: string): void {
@@ -142,6 +143,7 @@ function start(name: string): void {
   panels[name].sizes.clear()
   panels[name].html = ''
   items = []
+  speeds = []
   cells = []
 }
 
@@ -220,12 +222,16 @@ function readResult(line: string): void {
     panels.bugs.html = `<ul class="list">${items.join('')}</ul>`
     drawPanel('bugs')
   } else if (current === 'overheads') {
+    if ((m = line.match(/^\s+GPU (.+): ([\d.]+) ms in total, shader ([\d.]+|-)/))) {
+      speeds.push(`<tr><th scope="row">GPU ${esc(m[1])}</th><td>${ms(+m[2])}</td><td>${m[3] === '-' ? '-' : ms(+m[3])}</td></tr>`)
+      drawOverheads()
+      return
+    }
     m = line.match(/^\s+(gpu|wasm-(\d+)t)\s+fixed cost ([\d.]+) ms per call, top speed (\S+) GFLOP/)
     if (!m) return
     const who = m[1] === 'gpu' ? 'GPU' : `CPU, ${m[2]} thread${m[2] === '1' ? '' : 's'}`
     items.push(`<tr><th scope="row">${who}</th><td>${ms(+m[3])}</td><td>${esc(m[4])} GFLOP/s</td></tr>`)
-    panels.overheads.html = `<table><thead><tr><th>Engine</th><th>Fixed cost per call</th><th>Top speed</th></tr></thead><tbody>${items.join('')}</tbody></table>`
-    drawPanel('overheads')
+    drawOverheads()
   } else if (current === 'when') {
     m = line.match(/^\s+(\d+)\s+(\d+) \| (cpu-only|gpu-only|split)(?: (\d+)%)?/)
     if (!m) return
@@ -234,6 +240,13 @@ function readResult(line: string): void {
     cells.push({ threads: +m[1], n: +m[2], winner })
     drawMap()
   }
+}
+
+function drawOverheads(): void {
+  const table = (head: string, rows: string[]) => `<table><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table>`
+  panels.overheads.html = table('<th>Engine</th><th>Fixed cost per call</th><th>Top speed</th>', items) +
+    (speeds.length ? table('<th>Same GPU multiply...</th><th>Total time</th><th>Shader only</th>', speeds) : '')
+  drawPanel('overheads')
 }
 
 function readAdaptive(line: string): void {
@@ -256,7 +269,7 @@ function readAdaptive(line: string): void {
       const b = between.reduce((x, y) => (y.ms < x.ms ? y : x))
       bestFixed = { label: `Best split, ${Math.round(b.share * 100)}%`, ms: b.ms, share: b.share, wrong: false }
     }
-  } else if ((m = line.match(/^\s*\d+\s+(split|cpu-only|gpu-only|probe|check)\s+([\d.]+)%\s.*\s(OK|WRONG)$/))) {
+  } else if ((m = line.match(/^\s*\d+\s+(split|cpu-only|gpu-only|probe|check|trial)\s+([\d.]+)%\s.*\s(OK|WRONG)$/))) {
     runs.push({ mode: m[1], share: +m[2] / 100, ok: m[3] === 'OK' }) // drawn only once all runs are in
   } else if ((m = line.match(/adaptive ended in mode (\S+), settled at GPU share ([\d.]+)% after \d+ runs, ([\d.]+) ms/))) {
     const bars = [...ends]

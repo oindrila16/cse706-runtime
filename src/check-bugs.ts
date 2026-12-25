@@ -17,7 +17,9 @@ import { randomMatrix, matmulTS, compare } from './matrix.ts'
 import { initWasm, matmulWasm, matmulWasmAsync, maxThreads, probeHeapTop } from './mm-wasm.ts'
 import { initGpu, matmulGpu, gpuReady, loseGpuForTest } from './mm-gpu.ts'
 import { matmulSplit, gpuRowsFor } from './split.ts'
-import { AdaptivePolicy, type PolicyOptions } from './adaptive.ts'
+import { AdaptivePolicy, calibrationSteps } from './adaptive.ts'
+import { OldPolicy, type OldPolicyOptions } from './old-policy.ts'
+import { median } from './steady.ts'
 
 export type BugTest = {
   part: string      // which group it belongs to
@@ -101,8 +103,9 @@ function fakeRun(f: Fake, M: number, share: number) {
 }
 
 // Runs a policy for `runs` runs. calGpu / calCpu: what the (one-off) calibration measured.
-function drivePolicy(f: Fake, M: number, runs: number, calCpu: number, calGpu: number, popts: Partial<PolicyOptions>) {
-  const p = new AdaptivePolicy({}, popts)
+// `old`: use the old policy with these settings instead of the current one.
+function drivePolicy(f: Fake, M: number, runs: number, calCpu: number, calGpu: number, old?: Partial<OldPolicyOptions>) {
+  const p = old ? new OldPolicy({}, old) : new AdaptivePolicy()
   p.calibrate(calCpu, calGpu, fakeRun(f, M, 0.5))
   const used: { share: number; ms: number; mode: string }[] = []
   for (let i = 0; i < runs; i++) {
@@ -124,7 +127,7 @@ function policyTests(): void {
     const f: Fake = { cpuOnly: 18.3, gpuOnly: 6.5, split: () => 10, noise: 0.05, rand: makeRandom(11) }
     const old = drivePolicy(f, 1024, 60, 18.3, 12, { endCheckEvery: Infinity })
     f.rand = makeRandom(11)
-    const now = drivePolicy(f, 1024, 60, 18.3, 12, {})
+    const now = drivePolicy(f, 1024, 60, 18.3, 12)
     const switchedAt = now.used.findIndex((u) => u.mode === 'gpu-only')
     const avg = (u: { ms: number }[]) => u.reduce((s, x) => s + x.ms, 0) / u.length
     const pass = now.p.mode === 'gpu-only' && old.p.mode === 'split'
@@ -139,7 +142,7 @@ function policyTests(): void {
     const f: Fake = { cpuOnly: 137, gpuOnly: 50, split: () => 150, noise: 0.05, rand: makeRandom(12) }
     const old = drivePolicy(f, 2048, 200, 137, 41, { maxProbeEvery: 10 })
     f.rand = makeRandom(12)
-    const now = drivePolicy(f, 2048, 200, 137, 41, {})
+    const now = drivePolicy(f, 2048, 200, 137, 41)
     const probes = (u: { share: number; mode: string }[]) => u.filter((x) => x.mode !== 'split' && x.share > 0 && x.share < 1).length
     const extra = (u: { ms: number }[]) => u.reduce((s, x) => s + x.ms, 0) - u.length * 50
     const pass = probes(now.used) * 2 <= probes(old.used) && now.p.mode === 'gpu-only'
@@ -148,21 +151,65 @@ function policyTests(): void {
       `time lost vs always GPU only: old ${(extra(old.used) / 1000).toFixed(2)} s, new ${(extra(now.used) / 1000).toFixed(2)} s`)
   }
 
+  // Bug 10: the GPU changes speed. In the week five files, GPU only at 1024 took 6.3 ms when
+  // GPU runs followed each other but 15 to 22 ms for a single one between split runs, and it
+  // needed about ten GPU-only runs to recover. The pretend GPU below does the same: `slow`
+  // is 1 at full speed and up to 3.2 after other work. In half of the tries it also stays
+  // slow for 8 GPU-only runs before it speeds up, as in the first week seven results.
+  {
+    const run = (seed: number, useOld: boolean) => {
+      const rand = makeRandom(seed)
+      let slow = 3.2, inARow = 0
+      const hold = seed % 2 ? 0 : 8
+      const go = (share: number) => {
+        const w = 1 + 0.05 * (2 * rand() - 1)
+        const gpuRows = Math.round(1024 * share), cpuRows = 1024 - gpuRows
+        const gpuDoneMs = gpuRows ? (2 + 4.3 * share * slow) * w : null
+        const cpuDoneMs = cpuRows ? (0.3 + 18 * (1 - share)) * w : null
+        inARow = share === 1 ? inARow + 1 : 0
+        if (share < 1) slow += (3.2 - slow) * (share === 0 ? 0.8 : 0.4)
+        else if (inARow > hold) slow = 1 + (slow - 1) * 0.78
+        return { gpuRows, cpuRows, gpuDoneMs, cpuDoneMs, totalMs: Math.max(gpuDoneMs ?? 0, cpuDoneMs ?? 0) }
+      }
+      let p: OldPolicy | AdaptivePolicy
+      if (useOld) { // the old calibration took turns: CPU, GPU, CPU, GPU, CPU, GPU
+        p = new OldPolicy()
+        const cpu: number[] = [], gpu: number[] = []
+        for (let i = 0; i < 3; i++) { cpu.push(go(0).totalMs); gpu.push(go(1).totalMs) }
+        p.calibrate(median(cpu), median(gpu), go(0.5))
+      } else {
+        const now = p = new AdaptivePolicy()
+        const steps = calibrationSteps(now)
+        let step = steps.next()
+        while (!step.done) step = steps.next(go(step.value))
+      }
+      const used: number[] = []
+      for (let i = 0; i < 200; i++) { const s = p.nextShare(); const r = go(s); used.push(r.totalMs); p.record(s, r) }
+      return { mode: p.mode, ms: used.reduce((a, b) => a + b, 0) / used.length }
+    }
+    const seeds = Array.from({ length: 20 }, (_, i) => i + 1)
+    const old = seeds.map((s) => run(s, true)), now = seeds.map((s) => run(s, false))
+    const right = (r: { mode: string }[]) => r.filter((x) => x.mode === 'gpu-only').length
+    const avg = (r: { ms: number }[]) => (r.reduce((a, x) => a + x.ms, 0) / r.length).toFixed(1)
+    record('policy', 'Bug 10: a GPU that slows down after other work no longer misleads the runtime', seeds.length, seeds.length - right(now),
+      `GPU only is best here (6.3 ms): the old policy ended there in ${right(old)} of ${seeds.length} tries (avg ${avg(old)} ms a run), the new one in ${right(now)} (avg ${avg(now)} ms, trials included)`)
+  }
+
   // A split that really is best must still be found and kept (the 512 case:
   // CPU 2.5, GPU 4.3, a 40% split 2.2 ms).
   {
     const f: Fake = { cpuOnly: 2.54, gpuOnly: 4.3, split: (s) => 2.2 + 3 * Math.abs(s - 0.4), noise: 0.05, rand: makeRandom(13) }
-    const now = drivePolicy(f, 512, 60, 2.54, 4.3, {})
+    const now = drivePolicy(f, 512, 60, 2.54, 4.3)
     const checks = now.used.filter((x) => x.mode === 'split' && (x.share === 0 || x.share === 1)).length
     record('policy', 'Real 512 case: a split that is best is kept', 1, now.p.mode === 'split' ? 0 : 1,
-      `ends in ${now.p.mode} at ${(now.p.controller.share * 100).toFixed(0)}% GPU; ${checks} end checks in 60 runs`)
+      `ends in ${now.p.mode} at ${(now.p.controller.share * 100).toFixed(0)}% GPU; ${checks} runs spent on trials in 60`)
   }
 
   // Very small matrices: 3 rows. Nothing should crash and every share must be valid.
   {
     let bad = 0
     const f: Fake = { cpuOnly: 0.01, gpuOnly: 0.3, split: () => 0.3, noise: 0.2, rand: makeRandom(14) }
-    const { used } = drivePolicy(f, 3, 50, 0.01, 0.3, {})
+    const { used } = drivePolicy(f, 3, 50, 0.01, 0.3)
     for (const u of used) if (!(u.share >= 0 && u.share <= 1) || Number.isNaN(u.share)) bad++
     record('policy', 'Tiny 3-row matrix: the policy stays sane', used.length, bad)
   }

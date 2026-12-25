@@ -14,10 +14,16 @@ and say when CPU + GPU splitting pays off and when it doesn't.
      splitting, so one slow run kept the 1024 case splitting; and probes every 10 runs cost a lot at 2048.
      Now calibration uses the median of 3, the runtime re-checks the faster single engine every 10 split runs,
      and waits longer between probes that lose (10, 20, 40, 80).
+   - `src/adaptive.ts`, `src/when.ts`, `src/overheads.ts`, `src/demo.ts` (from the first real week seven results)
+     the GPU takes several GPU-only runs in a row to reach full speed. Taking turns with the CPU made it look about
+     twice as slow at 1024, so the runtime could leave GPU only, and the studies timed it unfairly. Now every
+     option is repeated until its time stops falling before it is judged or timed (`src/steady.ts`).
+     `src/old-policy.ts` keeps the first week seven rules, only so the bug checks can compare old and new.
 2. `src/check-bugs.ts` and **Run bug checks**: regression tests, fuzz test, special values, split seam,
    faults (two jobs at once, out of memory, GPU lost) and a stress/leak test. Saves `week7-bugs.json`.
 3. `src/overheads.ts` and **Run overhead study**: times every step of a GPU and a Wasm multiply, fits
-   time = fixed cost + work / speed, and measures the runtime's own costs. Saves `week7-overheads.json`.
+   time = fixed cost + work / speed, measures the runtime's own costs, and checks
+   if the GPU keeps its speed after a pause or a CPU run. Saves `week7-overheads.json`.
 4. `src/when.ts` and **Run when-to-split study**: a decision map (size x CPU threads) compared with a model,
    and an interference test (busy background workers in the middle). Saves `week7-when.json`.
 5. `scripts/make-charts-week7.mjs` (`npm run charts7`): reads `results/week7/` and writes 5 charts and
