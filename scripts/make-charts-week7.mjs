@@ -209,6 +209,14 @@ if (over) {
   const sizes = uniq(over.rows.map((r) => r.n))
   const T = over.info.cpuThreads
   const W = 1280, plotW = W - PAD.left - PAD.right
+  // The browser rounds the GPU's own clock to steps of about 0.066 ms, so for small sizes the shader
+  // time comes back empty: count it as 0. The rest of the "kernel" step is waiting for the GPU.
+  if (over.rows.some((r) => r.engine === 'gpu' && r.shader_ms !== null)) {
+    for (const r of over.rows) if (r.engine === 'gpu') {
+      r.shader_ms = Math.min(r.kernel_ms, r.shader_ms ?? 0)
+      r.gpu_wait_ms = r.kernel_ms - r.shader_ms
+    }
+  } else for (const r of over.rows) if (r.engine === 'gpu') { r.shader_ms = r.kernel_ms; r.gpu_wait_ms = 0 }
   const med = (engine, n, key) => median(over.rows.filter((r) => r.engine === engine && r.n === n && r[key] !== null).map((r) => r[key]))
 
   const breakdown = (engine, keys) => sizes.map((n) => {
@@ -236,10 +244,10 @@ if (over) {
   }
 
   const gpuKeys = [
-    { key: 'kernel_ms', label: 'Shader (useful work)', color: C.series[0] },
+    { key: 'shader_ms', label: 'Shader (useful work)', color: C.series[0] },
+    { key: 'gpu_wait_ms', label: 'Waiting for the GPU', color: '#8a63c9' },
     { key: 'upload_ms', label: 'Upload A, B', color: C.series[1] },
     { key: 'readback_ms', label: 'Read C back', color: C.series[2] },
-    { key: 'buffers_ms', label: 'Buffers', color: C.series[3] },
     { key: 'other', label: 'Other', color: '#b5b5b5' },
   ]
   const wasmKeys = [
@@ -288,6 +296,7 @@ if (over) {
   for (const e of engines) md.push(`| ${e.label} | ${f2(e.a_ms)} ms | ${f2(e.gflops)} GFLOP/s | ${e.r2.toFixed(3)} |`)
   md.push('', '### GPU: median ms per step', '', `| Size | Total | ${gpuKeys.map((k) => k.label).join(' | ')} |`, `|---|---|${gpuKeys.map(() => '---').join('|')}|`)
   for (const d of gpuData) md.push(`| ${d.n} | ${f2(d.total)} | ${d.parts.map((p) => `${f2(p.ms)} (${pct(p.value)})`).join(' | ')} |`)
+  md.push('', 'Shader times below about 0.066 ms show as 0, because the browser rounds the GPU\'s clock.')
   md.push('', `### Wasm, ${T} threads: median ms per step`, '', `| Size | Total | ${wasmKeys.map((k) => k.label).join(' | ')} |`, `|---|---|${wasmKeys.map(() => '---').join('|')}|`)
   for (const d of wasmData) md.push(`| ${d.n} | ${f2(d.total)} | ${d.parts.map((p) => `${f2(p.ms)} (${pct(p.value)})`).join(' | ')} |`)
   const ex = over.extras
@@ -302,14 +311,17 @@ if (over) {
     for (const r of ex.gpuSpeed) md.push(`| ${r.situation} | ${f2(r.total_ms)} | ${r.shader_ms === null ? '-' : f2(r.shader_ms)} |`)
   }
   md.push('')
+  if (ex.gpuSpeed?.length === 3) {
+    const [steady, pause, cpu] = ex.gpuSpeed
+    guide.push(`The GPU is only fast when it works steadily. The same multiply (n = ${steady.n}) took ${f2(steady.total_ms)} ms back to back, ${f2(pause.total_ms)} ms ${pause.situation} and ${f2(cpu.total_ms)} ms ${cpu.situation}. The results below are for steady work.`)
+  }
   const half = (data) => data.find((d) => d.parts[0].value >= 0.5)?.n
   const g50 = half(gpuData), w50 = half(wasmData)
   guide.push(`Overheads: the GPU spends at least half its time on the shader itself only from n = ${g50 ?? `more than ${sizes[sizes.length - 1]}`}; ` +
-    `Wasm reaches that from n = ${w50 ?? `more than ${sizes[sizes.length - 1]}`}. Below that, fixed costs decide the time.`)
+    `Wasm reaches that from n = ${w50 ?? `more than ${sizes[sizes.length - 1]}`}. Below that, overheads take most of the time.`)
   const gpuFit = engines.find((e) => e.engine === 'gpu'), cpuFit = engines.find((e) => e.engine === `wasm-${T}t`)
   if (gpuFit && cpuFit) guide.push(`Fixed cost per call: GPU ${f2(gpuFit.a_ms)} ms vs Wasm ${f2(cpuFit.a_ms)} ms; top speed: GPU ${f2(gpuFit.gflops)} vs Wasm ${f2(cpuFit.gflops)} GFLOP/s.`)
-  const cal = ex.calibration[ex.calibration.length - 1]
-  if (cal) guide.push(`Adaptive calibration costs about ${f2(cal.runs_worth)} runs' worth of time (n = ${cal.n}), so a job that runs only a few times is better off with a fixed choice.`)
+  if (ex.calibration.length) guide.push(`Adaptive learning costs the time of ${ex.calibration.map((c) => `${f2(c.runs_worth)} normal runs at n = ${c.n}`).join(', ')}, so a job that runs only a few times is better off with a fixed choice.`)
 }
 
 // ---------------------------------------------------------------- when / when not
@@ -350,9 +362,9 @@ if (when) {
   const it = when.interference
   const strategies = [
     { key: 'adaptive', label: 'Adaptive', color: C.series[0] },
-    { key: 'fixed-best', label: `Fixed ${pct(it.bestFixed)} (best before the load)`, color: C.series[2] },
-    { key: 'cpu-only', label: 'CPU only', color: C.series[3] },
-    { key: 'gpu-only', label: 'GPU only', color: C.series[1] },
+    { key: 'fixed-best', label: it.bestFixed === 1 ? 'GPU only, first block' : it.bestFixed === 0 ? 'CPU only, first block' : `Fixed ${pct(it.bestFixed)} (best before the load)`, color: C.series[2] },
+    { key: 'cpu-only', label: it.bestFixed === 0 ? 'CPU only, second block' : 'CPU only', color: C.series[3] },
+    { key: 'gpu-only', label: it.bestFixed === 1 ? 'GPU only, second block' : 'GPU only', color: C.series[1] },
   ]
   const rounds = uniq(it.rows.map((r) => r.round))
   const vals = it.rows.map((r) => r.total_ms)
@@ -360,7 +372,7 @@ if (when) {
   const sc = yScale(vals, { log: useLog })
   const xOf = (r) => PAD.left + 20 + ((r - rounds[0]) / (rounds[rounds.length - 1] - rounds[0] || 1)) * (plotW - 40)
   const p9 = frame({ title: 'What happens when another program hogs the CPU?', subtitle: `n = ${it.n}. Shaded: ${it.load} busy background workers running. Lower is better${useLog ? '; log scale' : ''}.`,
-    note: `${machine}. ${it.ownBlocks ? 'Each option runs in its own block of runs, so the GPU is not slowed by turn-taking.' : 'Options took turns each round, which can slow the GPU down.'}`, yLabel: 'Time per multiply, ms', yTicks: sc.ticks, y: sc.y,
+    note: `${machine}. ${it.ownBlocks ? 'Each option runs in its own block of runs, one after the other, so slow drift (for example heat) can differ between them.' : 'Options took turns each round, which can slow the GPU down.'}`, yLabel: 'Time per multiply, ms', yTicks: sc.ticks, y: sc.y,
     tickFmt: (v) => String(+v.toPrecision(2)) })
   const busy = it.rows.filter((r) => r.phase === 'busy').map((r) => r.round)
   if (busy.length) {
@@ -389,6 +401,7 @@ if (when) {
   md.push('### Interference', '', `n = ${it.n}, ${it.rounds} rounds per phase, ${it.load} busy workers in the middle phase.`, '',
     '| Phase | Adaptive | Fixed best-before | CPU only | GPU only | Adaptive / best option |', '|---|---|---|---|---|---|')
   for (const s of it.summary) md.push(`| ${s.phase} | ${f2(s.adaptive)} | ${f2(s.fixed)} | ${f2(s.cpu)} | ${f2(s.gpu)} | ${s.adaptiveVsOracle.toFixed(2)}x |`)
+  if (it.bestFixed === 0 || it.bestFixed === 1) md.push('', `"Fixed best-before" was ${it.bestFixed ? 'GPU only' : 'CPU only'}, so that column and the ${it.bestFixed ? 'GPU only' : 'CPU only'} column time the same work in two blocks. Their difference is drift, not a real gain, so don't quote the last column as a win or a loss.`)
   md.push('')
 
   // Guideline sentences.
@@ -403,9 +416,18 @@ if (when) {
     : `A split never beat the best single engine by ${pct(when.info.margin)} or more. Splitting does not pay off on this machine at these sizes.`)
   const kG = median(threads.map((t) => g.models[t].kG)), kC = median(threads.map((t) => g.models[t].kC))
   guide.push(`While both run at once, the GPU runs ${kG.toFixed(2)}x and the CPU ${kC.toFixed(2)}x slower than alone (median). ` +
-    (kG > 1.1 || kC > 1.1 ? 'They compete for memory and power, which eats much of the gain from splitting.' : 'They hardly get in each other\'s way.'))
+    (kG > 1.1 || kC > 1.1 ? 'This eats much of the gain from splitting. Possible reasons: they share memory and power, and the GPU rests while the CPU finishes.' : 'They hardly get in each other\'s way.'))
   const busy2 = it.summary.find((s) => s.phase === 'busy')
-  if (busy2) guide.push(`Under background CPU load, adaptive ran at ${busy2.adaptiveVsOracle.toFixed(2)}x the best option for that phase, while the fixed split chosen before the load ran at ${(busy2.fixed / busy2.oracle).toFixed(2)}x.`)
+  const single = it.bestFixed === 0 || it.bestFixed === 1
+  if (busy2 && single) {
+    // The best fixed option was one engine only, so the same work was timed in two blocks.
+    const twin = it.bestFixed === 1 ? 'gpu' : 'cpu'
+    const name = it.bestFixed === 1 ? 'GPU only' : 'CPU only'
+    const inBusy = it.rows.filter((r) => r.phase === 'busy' && r.strategy === 'adaptive')
+    const same = inBusy.filter((r) => r.share === it.bestFixed).length
+    guide.push(`Under background CPU load, adaptive used ${name} in ${same} of ${inBusy.length} runs (${f2(busy2.adaptive)} ms). ${name} itself took ${f2(busy2.fixed)} ms in one block and ${f2(busy2[twin])} ms in another, ` +
+      `so the machine's speed was drifting. These blocks can't show that adaptive is faster than ${name}. They do show that ${it.bestFixed === 1 ? `CPU only suffers most (${f2(busy2.cpu)} ms)` : `GPU only took ${f2(busy2.gpu)} ms`}.`)
+  } else if (busy2) guide.push(`Under background CPU load, adaptive ran at ${busy2.adaptiveVsOracle.toFixed(2)}x the best option for that phase, while the fixed split chosen before the load ran at ${(busy2.fixed / busy2.oracle).toFixed(2)}x.`)
 }
 
 // ---------------------------------------------------------------- write summary

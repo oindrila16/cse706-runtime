@@ -57,7 +57,7 @@ function clearLanes(): void {
 function drawTrace(learning: number[], after: number[]): void {
   const col = (share: number) => `<div><i class="gpu" style="flex:${share}"></i><i class="cpu" style="flex:${1 - share}"></i></div>`
   $('#demo-trace').innerHTML = learning.map(col).join('') + '<b></b>' + after.map(col).join('')
-  $('#demo-trace-note').textContent = `Each column is one adaptive run. Before the gap: it tries GPU only, CPU only and splitting (${learning.length} runs). After it: what it chose (${after.length} runs).`
+  $('#demo-trace-note').textContent = `Each column is one adaptive run. Before the gap: it tries GPU only, CPU only and splitting, then gets its choice up to speed (${learning.length} runs). After it: the next ${after.length} runs. The adaptive time above is from the last ${TIMED_RUNS}.`
 }
 
 // All bars grow at the same speed, so the fastest one stops first.
@@ -157,7 +157,10 @@ async function runDemo(n: number): Promise<void> {
     ? 'Finished. The CPU, GPU and adaptive answers all match.'
     : 'WRONG: the answers do not match. Run the bug checks.'
   status.classList.toggle('wrong', !same)
-  $('#demo-verdict').textContent = verdict(n, cpuMs, gpuMs, adaptiveMs, splitter.mode, share)
+  // If adaptive chose one engine but took clearly longer than that engine did alone, say so.
+  const sameMs = splitter.mode === 'cpu-only' ? cpuMs : splitter.mode === 'gpu-only' ? gpuMs : Infinity
+  const slowNote = adaptiveMs > sameMs * 1.1 ? ` The adaptive runs themselves took ${Math.round((adaptiveMs / sameMs - 1) * 100)}% longer this time.` : ''
+  $('#demo-verdict').textContent = verdict(n, cpuMs, gpuMs, adaptiveMs, splitter.mode, share) + slowNote
   $('#demo-verdict').hidden = false
 }
 

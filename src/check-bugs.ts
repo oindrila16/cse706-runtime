@@ -125,14 +125,14 @@ function policyTests(): void {
   // only at 12 ms once. The old policy never looked again and split for ever.
   {
     const f: Fake = { cpuOnly: 18.3, gpuOnly: 6.5, split: () => 10, noise: 0.05, rand: makeRandom(11) }
-    const old = drivePolicy(f, 1024, 60, 18.3, 12, { endCheckEvery: Infinity })
+    const old = drivePolicy(f, 1024, 200, 18.3, 12, { endCheckEvery: Infinity })
     f.rand = makeRandom(11)
-    const now = drivePolicy(f, 1024, 60, 18.3, 12)
+    const now = drivePolicy(f, 1024, 200, 18.3, 12)
     const switchedAt = now.used.findIndex((u) => u.mode === 'gpu-only')
     const avg = (u: { ms: number }[]) => u.reduce((s, x) => s + x.ms, 0) / u.length
     const pass = now.p.mode === 'gpu-only' && old.p.mode === 'split'
     record('policy', 'Real 1024 case: a slow calibration run no longer traps the runtime in split mode', 1, pass ? 0 : 1,
-      `old policy: still ${old.p.mode} after 60 runs (avg ${avg(old.used.slice(-20)).toFixed(1)} ms); ` +
+      `old policy: still ${old.p.mode} after 200 runs (avg ${avg(old.used.slice(-20)).toFixed(1)} ms); ` +
       `new: ${now.p.mode} from run ${switchedAt + 1} (avg ${avg(now.used.slice(-20)).toFixed(1)} ms over the last 20)`)
   }
 
@@ -154,21 +154,22 @@ function policyTests(): void {
   // Bug 10: the GPU changes speed. In the week five files, GPU only at 1024 took 6.3 ms when
   // GPU runs followed each other but 15 to 22 ms for a single one between split runs, and it
   // needed about ten GPU-only runs to recover. The pretend GPU below does the same: `slow`
-  // is 1 at full speed and up to 3.2 after other work. In half of the tries it also stays
-  // slow for 8 GPU-only runs before it speeds up, as in the first week seven results.
+  // is 1 at full speed and up to 3.2 after other work. In some tries it also stays slow
+  // for 8 GPU-only runs, or for 0.3 s of them, before it speeds up, as on the real page.
   {
     const run = (seed: number, useOld: boolean) => {
       const rand = makeRandom(seed)
-      let slow = 3.2, inARow = 0
-      const hold = seed % 2 ? 0 : 8
+      let slow = 3.2, inARow = 0, busyMs = 0
+      const kind = seed % 3 // 0: speeds up at once, 1: after 8 runs, 2: after 300 ms
       const go = (share: number) => {
         const w = 1 + 0.05 * (2 * rand() - 1)
         const gpuRows = Math.round(1024 * share), cpuRows = 1024 - gpuRows
         const gpuDoneMs = gpuRows ? (2 + 4.3 * share * slow) * w : null
         const cpuDoneMs = cpuRows ? (0.3 + 18 * (1 - share)) * w : null
         inARow = share === 1 ? inARow + 1 : 0
+        busyMs = share === 1 ? busyMs + (gpuDoneMs ?? 0) : 0
         if (share < 1) slow += (3.2 - slow) * (share === 0 ? 0.8 : 0.4)
-        else if (inARow > hold) slow = 1 + (slow - 1) * 0.78
+        else if (kind === 0 || (kind === 1 && inARow > 8) || (kind === 2 && busyMs > 300)) slow = 1 + (slow - 1) * 0.78
         return { gpuRows, cpuRows, gpuDoneMs, cpuDoneMs, totalMs: Math.max(gpuDoneMs ?? 0, cpuDoneMs ?? 0) }
       }
       let p: OldPolicy | AdaptivePolicy
@@ -183,16 +184,17 @@ function policyTests(): void {
         let step = steps.next()
         while (!step.done) step = steps.next(go(step.value))
       }
+      const first = p.mode // the choice right after calibration
       const used: number[] = []
       for (let i = 0; i < 200; i++) { const s = p.nextShare(); const r = go(s); used.push(r.totalMs); p.record(s, r) }
-      return { mode: p.mode, ms: used.reduce((a, b) => a + b, 0) / used.length }
+      return { first, mode: p.mode, ms: used.reduce((a, b) => a + b, 0) / used.length }
     }
     const seeds = Array.from({ length: 20 }, (_, i) => i + 1)
     const old = seeds.map((s) => run(s, true)), now = seeds.map((s) => run(s, false))
-    const right = (r: { mode: string }[]) => r.filter((x) => x.mode === 'gpu-only').length
+    const right = (r: { first: string; mode: string }[]) => r.filter((x) => x.first === 'gpu-only' && x.mode === 'gpu-only').length
     const avg = (r: { ms: number }[]) => (r.reduce((a, x) => a + x.ms, 0) / r.length).toFixed(1)
     record('policy', 'Bug 10: a GPU that slows down after other work no longer misleads the runtime', seeds.length, seeds.length - right(now),
-      `GPU only is best here (6.3 ms): the old policy ended there in ${right(old)} of ${seeds.length} tries (avg ${avg(old)} ms a run), the new one in ${right(now)} (avg ${avg(now)} ms, trials included)`)
+      `GPU only is best here (6.3 ms): the old policy chose it at once and stayed in ${right(old)} of ${seeds.length} tries (avg ${avg(old)} ms a run), the new one in ${right(now)} (avg ${avg(now)} ms, trials included)`)
   }
 
   // A split that really is best must still be found and kept (the 512 case:

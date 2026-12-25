@@ -6,13 +6,15 @@
 // about ten GPU-only runs to get back to 4.3 ms. So one run, or a few, says little.
 // Everything that compares engines now repeats a run until its time stops improving.
 
-// In the week seven results it even stayed slow for 8 runs before it sped up, so "the last
-// few runs look the same" is not enough on its own: there is also a minimum.
+//
+// It can also stay slow for a while before it speeds up. In the live demo 12 runs (about
+// 0.16 s) were sometimes too few, while a warm-up of 0.3 s was enough every time. So "the
+// last few runs look the same" is not enough on its own: there is also a minimum time.
 
 export const MIN_STEADY = 12 // GPU-only runs before we can tell
-export const MIN_STEADY_OTHER = 6 // the CPU doesn't need that long
-export const MAX_STEADY = 30 // give up waiting after this many
-const WARM_MS = 300          // a warm-up before timing lasts at least this long
+export const MIN_STEADY_OTHER = 6 // the CPU and a split don't need that long
+export const MAX_STEADY = 100 // give up waiting after this many
+const WARM_MS = 600          // GPU-only runs, and every warm-up, last at least this long in total
 const WARM_MAX_MS = 1500     // and, for very slow runs, stops after this
 
 export function median(values: number[]): number {
@@ -21,10 +23,13 @@ export function median(values: number[]): number {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
-// True when the last 3 runs are no more than 3% faster than the 3 before them.
-export function isSteady(times: number[], min = MIN_STEADY): boolean {
+// Is this option up to speed? True when the last 3 runs are no more than 3% faster than
+// the 3 before them, and GPU-only runs have also gone on for long enough.
+export function isSteady(times: number[], gpuOnly: boolean): boolean {
   if (times.length >= MAX_STEADY) return true
-  return times.length >= min && levelled(times)
+  if (times.length < (gpuOnly ? MIN_STEADY : MIN_STEADY_OTHER)) return false
+  if (gpuOnly && times.reduce((a, b) => a + b, 0) < WARM_MS) return false
+  return levelled(times)
 }
 
 function levelled(times: number[]): boolean {
@@ -34,7 +39,7 @@ function levelled(times: number[]): boolean {
 // The time to use for a finished trial.
 export const steadyMs = (times: number[]) => median(times.slice(-3))
 
-// Warm-up: repeats a run until it is steady, for at least 0.3 and at most about 1.5 seconds.
+// Warm-up: repeats a run until it is steady, for at least 0.6 and at most about 1.5 seconds.
 export async function warmUp(run: () => Promise<unknown>): Promise<number> {
   const times: number[] = []
   const start = performance.now()

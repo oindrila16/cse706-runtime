@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect width="1280" height="720" fill="#ffffff"/>
+<text x="40" y="52" font-size="30" font-weight="600" fill="#191919">Where does the CPU's time go? (Wasm, 10 threads)</text>
+<text x="40" y="88" font-size="20" fill="#666666">Share of one Wasm multiply spent in each step; total time on top</text>
+<line x1="100" x2="1090" y1="610.0" y2="610.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="88" y="610.0" dy="6" font-size="17" text-anchor="end" fill="#666666">0%</text>
+<line x1="100" x2="1090" y1="514.0" y2="514.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="88" y="514.0" dy="6" font-size="17" text-anchor="end" fill="#666666">20%</text>
+<line x1="100" x2="1090" y1="418.0" y2="418.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="88" y="418.0" dy="6" font-size="17" text-anchor="end" fill="#666666">40%</text>
+<line x1="100" x2="1090" y1="322.0" y2="322.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="88" y="322.0" dy="6" font-size="17" text-anchor="end" fill="#666666">60%</text>
+<line x1="100" x2="1090" y1="226.0" y2="226.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="88" y="226.0" dy="6" font-size="17" text-anchor="end" fill="#666666">80%</text>
+<line x1="100" x2="1090" y1="130.0" y2="130.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="88" y="130.0" dy="6" font-size="17" text-anchor="end" fill="#666666">100%</text>
+<text transform="translate(25 370) rotate(-90)" font-size="18" text-anchor="middle" fill="#666666">Share of the time</text>
+<text x="40" y="698" font-size="15" fill="#666666">Chrome 159, 10 CPU threads, 2026-12-25. Median of 10 runs per size, each step timed on its own.</text>
+<rect x="100" y="105" width="16" height="16" rx="3" fill="#257de0"/>
+<text x="130" y="119" font-size="17" fill="#191919">Threads computing (useful work)</text>
+<rect x="426.59999999999997" y="105" width="16" height="16" rx="3" fill="#f47230"/>
+<text x="456.59999999999997" y="119" font-size="17" fill="#191919">Copy A, B in</text>
+<rect x="589.8" y="105" width="16" height="16" rx="3" fill="#00b894"/>
+<text x="619.8" y="119" font-size="17" fill="#191919">Copy C out</text>
+<rect x="735.8" y="105" width="16" height="16" rx="3" fill="#f2a600"/>
+<text x="765.8" y="119" font-size="17" fill="#191919">Start threads</text>
+<rect x="907.5999999999999" y="105" width="16" height="16" rx="3" fill="#b5b5b5"/>
+<text x="937.5999999999999" y="119" font-size="17" fill="#191919">Other</text>
+<line x1="100" x2="1090" y1="610" y2="610" stroke="#9c9c9c" stroke-width="1"/>
+<text x="161.9" y="638" font-size="17" text-anchor="middle" fill="#666666">16: 0.050 ms</text>
+<text x="285.6" y="638" font-size="17" text-anchor="middle" fill="#666666">32: 0.053 ms</text>
+<text x="409.4" y="638" font-size="17" text-anchor="middle" fill="#666666">64: 0.078 ms</text>
+<text x="533.1" y="638" font-size="17" text-anchor="middle" fill="#666666">128: 0.127 ms</text>
+<text x="656.9" y="638" font-size="17" text-anchor="middle" fill="#666666">256: 0.440 ms</text>
+<text x="780.6" y="638" font-size="17" text-anchor="middle" fill="#666666">512: 2.47 ms</text>
+<text x="904.4" y="638" font-size="17" text-anchor="middle" fill="#666666">1024: 18.4 ms</text>
+<text x="1028.1" y="638" font-size="17" text-anchor="middle" fill="#666666">2048: 135 ms</text>
+<text x="595" y="672" font-size="18" text-anchor="middle" fill="#666666">Matrix size n: total time per multiply</text>
+<rect x="124.8" y="490.0" width="74.3" height="119.0" fill="#257de0"/>
+<text x="161.9" y="550.0" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">25%</text>
+<rect x="124.8" y="346.0" width="74.3" height="143.0" fill="#00b894"/>
+<text x="161.9" y="418.0" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">30%</text>
+<rect x="124.8" y="154.0" width="74.3" height="191.0" fill="#f2a600"/>
+<text x="161.9" y="250.0" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">40%</text>
+<rect x="124.8" y="130.0" width="74.3" height="23.0" fill="#b5b5b5"/>
+<rect x="248.5" y="472.9" width="74.3" height="136.1" fill="#257de0"/>
+<text x="285.6" y="541.4" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">29%</text>
+<rect x="248.5" y="335.7" width="74.3" height="136.1" fill="#00b894"/>
+<text x="285.6" y="404.3" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">29%</text>
+<rect x="248.5" y="175.7" width="74.3" height="159.0" fill="#f2a600"/>
+<text x="285.6" y="255.7" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">33%</text>
+<rect x="248.5" y="130.0" width="74.3" height="44.7" fill="#b5b5b5"/>
+<text x="285.6" y="152.9" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">10%</text>
+<rect x="372.3" y="439.7" width="74.3" height="169.3" fill="#257de0"/>
+<text x="409.4" y="524.8" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">35%</text>
+<rect x="372.3" y="315.8" width="74.3" height="122.9" fill="#00b894"/>
+<text x="409.4" y="377.7" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">26%</text>
+<rect x="372.3" y="191.9" width="74.3" height="122.9" fill="#f2a600"/>
+<text x="409.4" y="253.9" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">26%</text>
+<rect x="372.3" y="130.0" width="74.3" height="60.9" fill="#b5b5b5"/>
+<text x="409.4" y="161.0" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">13%</text>
+<rect x="496.0" y="337.1" width="74.3" height="271.9" fill="#257de0"/>
+<text x="533.1" y="473.5" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">57%</text>
+<rect x="496.0" y="318.2" width="74.3" height="17.8" fill="#f47230"/>
+<rect x="496.0" y="214.7" width="74.3" height="102.5" fill="#00b894"/>
+<text x="533.1" y="266.5" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">22%</text>
+<rect x="496.0" y="139.4" width="74.3" height="74.3" fill="#f2a600"/>
+<text x="533.1" y="177.1" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">16%</text>
+<rect x="496.0" y="130.0" width="74.3" height="8.4" fill="#b5b5b5"/>
+<rect x="619.8" y="211.8" width="74.3" height="397.2" fill="#257de0"/>
+<text x="656.9" y="410.9" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">83%</text>
+<rect x="619.8" y="195.5" width="74.3" height="15.4" fill="#f47230"/>
+<rect x="619.8" y="157.3" width="74.3" height="37.2" fill="#00b894"/>
+<rect x="619.8" y="135.5" width="74.3" height="20.8" fill="#f2a600"/>
+<rect x="619.8" y="130.0" width="74.3" height="4.5" fill="#b5b5b5"/>
+<rect x="743.5" y="167.0" width="74.3" height="442.0" fill="#257de0"/>
+<text x="780.6" y="388.5" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">92%</text>
+<rect x="743.5" y="156.3" width="74.3" height="9.7" fill="#f47230"/>
+<rect x="743.5" y="135.8" width="74.3" height="19.4" fill="#00b894"/>
+<rect x="743.5" y="131.0" width="74.3" height="3.9" fill="#f2a600"/>
+<rect x="743.5" y="130.0" width="74.3" height="0.5" fill="#b5b5b5"/>
+<rect x="867.3" y="146.5" width="74.3" height="462.5" fill="#257de0"/>
+<text x="904.4" y="378.3" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">97%</text>
+<rect x="867.3" y="141.1" width="74.3" height="4.5" fill="#f47230"/>
+<rect x="867.3" y="131.0" width="74.3" height="9.0" fill="#00b894"/>
+<rect x="867.3" y="130.3" width="74.3" height="0.5" fill="#f2a600"/>
+<rect x="867.3" y="130.0" width="74.3" height="0.5" fill="#b5b5b5"/>
+<rect x="991.0" y="138.2" width="74.3" height="470.8" fill="#257de0"/>
+<text x="1028.1" y="374.1" dy="6" font-size="15" text-anchor="middle" fill="#ffffff">98%</text>
+<rect x="991.0" y="135.3" width="74.3" height="1.9" fill="#f47230"/>
+<rect x="991.0" y="130.2" width="74.3" height="4.1" fill="#00b894"/>
+<rect x="991.0" y="130.0" width="74.3" height="0.5" fill="#f2a600"/>
+</svg>

@@ -1,0 +1,1727 @@
+{
+  "kind": "matmul",
+  "info": {
+    "date": "2026-12-25T18:24:05.814Z",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "cpuThreads": 10,
+    "gpuTimestamps": true,
+    "gpuSetupMs": 6.014999999664724,
+    "warmupRuns": 3,
+    "timedRuns": 10,
+    "final": {
+      "repeat": 1,
+      "repeats": 3,
+      "cooldownS": 60,
+      "started": "2026-12-25T18:23:59.553Z",
+      "durationS": 6.261304999999702,
+      "chargingBefore": true,
+      "chargingAfter": true,
+      "batteryBefore": 80,
+      "batteryAfter": 80,
+      "tabHiddenTimes": 0,
+      "hardwareConcurrency": 10
+    }
+  },
+  "rows": [
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 1,
+      "total_ms": 3.1950000002980232,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 2,
+      "total_ms": 3.084999999962747,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 3,
+      "total_ms": 2.9299999997019768,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 4,
+      "total_ms": 2.919999999925494,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 5,
+      "total_ms": 2.9699999997392297,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 6,
+      "total_ms": 1.6950000002980232,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 7,
+      "total_ms": 2.9500000001862645,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 8,
+      "total_ms": 2.9399999994784594,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 9,
+      "total_ms": 2.9449999993667006,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 10,
+      "total_ms": 2.9450000002980232,
+      "compute_ms": null
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 1,
+      "total_ms": 0.3600000003352761,
+      "compute_ms": 0.3300000000745058
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 2,
+      "total_ms": 0.35500000044703484,
+      "compute_ms": 0.32499999925494194
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 3,
+      "total_ms": 0.35500000044703484,
+      "compute_ms": 0.3300000000745058
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 4,
+      "total_ms": 0.35500000044703484,
+      "compute_ms": 0.32499999925494194
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 5,
+      "total_ms": 0.35500000044703484,
+      "compute_ms": 0.3349999999627471
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 6,
+      "total_ms": 0.4249999998137355,
+      "compute_ms": 0.3849999997764826
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 7,
+      "total_ms": 0.4100000001490116,
+      "compute_ms": 0.35500000044703484
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 8,
+      "total_ms": 0.4100000001490116,
+      "compute_ms": 0.35500000044703484
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 9,
+      "total_ms": 0.4550000000745058,
+      "compute_ms": 0.40999999921768904
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 10,
+      "total_ms": 0.43499999959021807,
+      "compute_ms": 0.40000000037252903
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 1,
+      "total_ms": 0.31499999947845936,
+      "compute_ms": 0.2599999997764826
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 2,
+      "total_ms": 0.28499999921768904,
+      "compute_ms": 0.23500000033527613
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 3,
+      "total_ms": 0.21500000078231096,
+      "compute_ms": 0.1650000000372529
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 4,
+      "total_ms": 0.26500000059604645,
+      "compute_ms": 0.21999999973922968
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 5,
+      "total_ms": 0.44499999936670065,
+      "compute_ms": 0.375
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 6,
+      "total_ms": 0.43999999947845936,
+      "compute_ms": 0.36499999929219484
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 7,
+      "total_ms": 0.4199999999254942,
+      "compute_ms": 0.35499999951571226
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 8,
+      "total_ms": 0.775000000372529,
+      "compute_ms": 0.6900000004097819
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 9,
+      "total_ms": 0.5950000006705523,
+      "compute_ms": 0.5150000005960464
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 10,
+      "total_ms": 0.4500000001862645,
+      "compute_ms": 0.3899999996647239
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 1,
+      "total_ms": 1.1150000002235174,
+      "compute_ms": 0.065536
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 2,
+      "total_ms": 1.0550000006332994,
+      "compute_ms": 0.065536
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 3,
+      "total_ms": 1.0750000001862645,
+      "compute_ms": 0.065536
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 4,
+      "total_ms": 1.1150000002235174,
+      "compute_ms": 0.065536
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 5,
+      "total_ms": 1.1200000001117587,
+      "compute_ms": null
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 6,
+      "total_ms": 1.0800000000745058,
+      "compute_ms": 0.065536
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 7,
+      "total_ms": 1.0800000000745058,
+      "compute_ms": 0.065536
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 8,
+      "total_ms": 1.2400000002235174,
+      "compute_ms": 0.065536
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 9,
+      "total_ms": 1.3449999997392297,
+      "compute_ms": 0.065536
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 128,
+      "K": 128,
+      "N": 128,
+      "run": 10,
+      "total_ms": 1.809999999590218,
+      "compute_ms": 0.589824
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 1,
+      "total_ms": 12.269999999552965,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 2,
+      "total_ms": 11.4300000006333,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 3,
+      "total_ms": 10.899999999441206,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 4,
+      "total_ms": 11.009999999776483,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 5,
+      "total_ms": 10.975000000558794,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 6,
+      "total_ms": 10.775000000372529,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 7,
+      "total_ms": 10.765000000596046,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 8,
+      "total_ms": 10.799999999813735,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 9,
+      "total_ms": 10.65500000026077,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 10,
+      "total_ms": 10.455000000074506,
+      "compute_ms": null
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 1,
+      "total_ms": 1.5150000005960464,
+      "compute_ms": 1.459999999962747
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 2,
+      "total_ms": 1.5200000004842877,
+      "compute_ms": 1.4649999998509884
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 3,
+      "total_ms": 1.5700000002980232,
+      "compute_ms": 1.5049999998882413
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 4,
+      "total_ms": 1.559999999590218,
+      "compute_ms": 1.5099999997764826
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 5,
+      "total_ms": 1.6550000002607703,
+      "compute_ms": 1.5949999997392297
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 6,
+      "total_ms": 1.650000000372529,
+      "compute_ms": 1.5949999997392297
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 7,
+      "total_ms": 1.7549999998882413,
+      "compute_ms": 1.6950000002980232
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 8,
+      "total_ms": 1.7549999998882413,
+      "compute_ms": 1.699999999254942
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 9,
+      "total_ms": 1.75,
+      "compute_ms": 1.7050000000745058
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 10,
+      "total_ms": 1.8849999997764826,
+      "compute_ms": 1.824999999254942
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 1,
+      "total_ms": 0.5249999994412065,
+      "compute_ms": 0.4599999999627471
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 2,
+      "total_ms": 0.5200000004842877,
+      "compute_ms": 0.4599999999627471
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 3,
+      "total_ms": 0.5350000001490116,
+      "compute_ms": 0.4649999998509884
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 4,
+      "total_ms": 0.5300000002607703,
+      "compute_ms": 0.4599999999627471
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 5,
+      "total_ms": 0.5149999996647239,
+      "compute_ms": 0.4500000001862645
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 6,
+      "total_ms": 0.5049999998882413,
+      "compute_ms": 0.4550000000745058
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 7,
+      "total_ms": 0.5199999995529652,
+      "compute_ms": 0.4550000000745058
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 8,
+      "total_ms": 0.6199999991804361,
+      "compute_ms": 0.5499999998137355
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 9,
+      "total_ms": 0.650000000372529,
+      "compute_ms": 0.5800000000745058
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 10,
+      "total_ms": 0.6399999996647239,
+      "compute_ms": 0.5849999999627471
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 1,
+      "total_ms": 1.9550000000745058,
+      "compute_ms": 0.32768
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 2,
+      "total_ms": 1.959999999962747,
+      "compute_ms": 0.32768
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 3,
+      "total_ms": 1.9550000000745058,
+      "compute_ms": 0.32768
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 4,
+      "total_ms": 2.474999999627471,
+      "compute_ms": 0.32768
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 5,
+      "total_ms": 1.8849999997764826,
+      "compute_ms": 0.32768
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 6,
+      "total_ms": 2.0699999993667006,
+      "compute_ms": 0.32768
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 7,
+      "total_ms": 2.050000000745058,
+      "compute_ms": 0.32768
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 8,
+      "total_ms": 2.0699999993667006,
+      "compute_ms": 0.32768
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 9,
+      "total_ms": 2.080000000074506,
+      "compute_ms": 0.32768
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 256,
+      "K": 256,
+      "N": 256,
+      "run": 10,
+      "total_ms": 2.135000000707805,
+      "compute_ms": 0.393216
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 1,
+      "total_ms": 79.34499999973923,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 2,
+      "total_ms": 79.36500000022352,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 3,
+      "total_ms": 79.50499999988824,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 4,
+      "total_ms": 79.47999999951571,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 5,
+      "total_ms": 79.60499999951571,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 6,
+      "total_ms": 79.50999999977648,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 7,
+      "total_ms": 79.48500000033528,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 8,
+      "total_ms": 79.52500000037253,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 9,
+      "total_ms": 79.53499999921769,
+      "compute_ms": null
+    },
+    {
+      "method": "ts",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 10,
+      "total_ms": 79.56499999947846,
+      "compute_ms": null
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 1,
+      "total_ms": 10.254999999888241,
+      "compute_ms": 10.059999999590218
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 2,
+      "total_ms": 10.245000000111759,
+      "compute_ms": 10.070000000298023
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 3,
+      "total_ms": 10.240000000223517,
+      "compute_ms": 10.0550000006333
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 4,
+      "total_ms": 10.220000000670552,
+      "compute_ms": 10.025000000372529
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 5,
+      "total_ms": 10.120000000111759,
+      "compute_ms": 9.950000000186265
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 6,
+      "total_ms": 10.179999999701977,
+      "compute_ms": 10
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 7,
+      "total_ms": 10.299999999813735,
+      "compute_ms": 10.120000000111759
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 8,
+      "total_ms": 10.535000000149012,
+      "compute_ms": 10.354999999515712
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 9,
+      "total_ms": 10.580000000074506,
+      "compute_ms": 10.40500000026077
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 10,
+      "total_ms": 10.495000000111759,
+      "compute_ms": 10.330000000074506
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 1,
+      "total_ms": 2.7850000001490116,
+      "compute_ms": 2.605000000447035
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 2,
+      "total_ms": 2.5499999998137355,
+      "compute_ms": 2.3849999997764826
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 3,
+      "total_ms": 2.5750000001862645,
+      "compute_ms": 2.400000000372529
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 4,
+      "total_ms": 2.5549999997019768,
+      "compute_ms": 2.3900000005960464
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 5,
+      "total_ms": 2.6200000001117587,
+      "compute_ms": 2.4500000001862645
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 6,
+      "total_ms": 2.5549999997019768,
+      "compute_ms": 2.375
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 7,
+      "total_ms": 2.684999999590218,
+      "compute_ms": 2.4900000002235174
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 8,
+      "total_ms": 2.5700000002980232,
+      "compute_ms": 2.3950000004842877
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 9,
+      "total_ms": 2.665000000037253,
+      "compute_ms": 2.485000000335276
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 10,
+      "total_ms": 2.669999999925494,
+      "compute_ms": 2.4849999994039536
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 1,
+      "total_ms": 4.5499999998137355,
+      "compute_ms": 2.555904
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 2,
+      "total_ms": 4.580000000074506,
+      "compute_ms": 2.490368
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 3,
+      "total_ms": 4.599999999627471,
+      "compute_ms": 2.555904
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 4,
+      "total_ms": 4.670000000856817,
+      "compute_ms": 2.490368
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 5,
+      "total_ms": 4.464999999850988,
+      "compute_ms": 2.490368
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 6,
+      "total_ms": 4.7000000001862645,
+      "compute_ms": 2.555904
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 7,
+      "total_ms": 4.709999999962747,
+      "compute_ms": 2.555904
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 8,
+      "total_ms": 4.694999999366701,
+      "compute_ms": 2.490368
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 9,
+      "total_ms": 4.380000000819564,
+      "compute_ms": 2.555904
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 512,
+      "K": 512,
+      "N": 512,
+      "run": 10,
+      "total_ms": 4.864999999292195,
+      "compute_ms": 2.490368
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 1,
+      "total_ms": 87.90499999932945,
+      "compute_ms": 87.4199999999255
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 2,
+      "total_ms": 86.7050000000745,
+      "compute_ms": 86.23500000033528
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 3,
+      "total_ms": 83.90000000037253,
+      "compute_ms": 83.45000000018626
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 4,
+      "total_ms": 80.8500000005588,
+      "compute_ms": 80.26499999966472
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 5,
+      "total_ms": 80.59500000067055,
+      "compute_ms": 80.04000000003725
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 6,
+      "total_ms": 80.58999999985099,
+      "compute_ms": 80.03000000026077
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 7,
+      "total_ms": 80.68999999947846,
+      "compute_ms": 80.0449999999255
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 8,
+      "total_ms": 80.61000000033528,
+      "compute_ms": 80.05499999970198
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 9,
+      "total_ms": 80.61500000022352,
+      "compute_ms": 80.06499999947846
+    },
+    {
+      "method": "wasm",
+      "threads": 1,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 10,
+      "total_ms": 80.56499999947846,
+      "compute_ms": 80.00499999988824
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 1,
+      "total_ms": 20,
+      "compute_ms": 19.384999999776483
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 2,
+      "total_ms": 22.274999999441206,
+      "compute_ms": 21.62999999988824
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 3,
+      "total_ms": 20.455000000074506,
+      "compute_ms": 19.820000000298023
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 4,
+      "total_ms": 23.96499999985099,
+      "compute_ms": 23.315000000409782
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 5,
+      "total_ms": 19.929999999701977,
+      "compute_ms": 19.28000000026077
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 6,
+      "total_ms": 19.84999999962747,
+      "compute_ms": 19.205000000074506
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 7,
+      "total_ms": 23.519999999552965,
+      "compute_ms": 22.83999999985099
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 8,
+      "total_ms": 19.78500000014901,
+      "compute_ms": 19.174999999813735
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 9,
+      "total_ms": 19.779999999329448,
+      "compute_ms": 19.165000000037253
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 10,
+      "total_ms": 21.774999999441206,
+      "compute_ms": 21.16000000014901
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 1,
+      "total_ms": 6.290000000037253,
+      "compute_ms": 4.25984
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 2,
+      "total_ms": 6.360000000335276,
+      "compute_ms": 4.25984
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 3,
+      "total_ms": 6.309999999590218,
+      "compute_ms": 4.25984
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 4,
+      "total_ms": 6.330000000074506,
+      "compute_ms": 4.325376
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 5,
+      "total_ms": 6.370000000111759,
+      "compute_ms": 4.25984
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 6,
+      "total_ms": 6.34499999973923,
+      "compute_ms": 4.25984
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 7,
+      "total_ms": 6.330000000074506,
+      "compute_ms": 4.25984
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 8,
+      "total_ms": 6.410000000149012,
+      "compute_ms": 4.25984
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 9,
+      "total_ms": 6.395000000484288,
+      "compute_ms": 4.25984
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 1024,
+      "K": 1024,
+      "N": 1024,
+      "run": 10,
+      "total_ms": 6.3999999994412065,
+      "compute_ms": 4.25984
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 1,
+      "total_ms": 151.57500000018626,
+      "compute_ms": 149.4099999992177
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 2,
+      "total_ms": 158.99000000022352,
+      "compute_ms": 156.84499999973923
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 3,
+      "total_ms": 157.45999999996275,
+      "compute_ms": 155.29000000003725
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 4,
+      "total_ms": 158.375,
+      "compute_ms": 155.92499999981374
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 5,
+      "total_ms": 155.23500000033528,
+      "compute_ms": 153.035000000149
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 6,
+      "total_ms": 153.79999999981374,
+      "compute_ms": 151.60500000044703
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 7,
+      "total_ms": 154.214999999851,
+      "compute_ms": 151.96999999973923
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 8,
+      "total_ms": 158.9099999992177,
+      "compute_ms": 156.63999999966472
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 9,
+      "total_ms": 154.30499999970198,
+      "compute_ms": 152.07000000029802
+    },
+    {
+      "method": "wasm",
+      "threads": 10,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 10,
+      "total_ms": 154.36000000033528,
+      "compute_ms": 152.05999999959022
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 1,
+      "total_ms": 40.34499999973923,
+      "compute_ms": 33.882112
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 2,
+      "total_ms": 40.27499999944121,
+      "compute_ms": 33.947648
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 3,
+      "total_ms": 40.105000000447035,
+      "compute_ms": 33.882112
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 4,
+      "total_ms": 40.27000000048429,
+      "compute_ms": 33.882112
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 5,
+      "total_ms": 39.919999999925494,
+      "compute_ms": 33.882112
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 6,
+      "total_ms": 39.63499999977648,
+      "compute_ms": 33.882112
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 7,
+      "total_ms": 39.95999999996275,
+      "compute_ms": 33.882112
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 8,
+      "total_ms": 40.33999999985099,
+      "compute_ms": 33.816576
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 9,
+      "total_ms": 39.79000000003725,
+      "compute_ms": 33.882112
+    },
+    {
+      "method": "gpu",
+      "threads": 0,
+      "M": 2048,
+      "K": 2048,
+      "N": 2048,
+      "run": 10,
+      "total_ms": 40.13499999977648,
+      "compute_ms": 33.947648
+    }
+  ]
+}

@@ -11,7 +11,7 @@
 //   3. a dead band: changes smaller than 1 point are ignored
 // Together these stop the share from bouncing up and down (oscillating).
 import { matmulSplit, type SplitResult } from './split.ts'
-import { isSteady, steadyMs, median, MAX_STEADY, MIN_STEADY, MIN_STEADY_OTHER } from './steady.ts'
+import { isSteady, steadyMs, median, MAX_STEADY } from './steady.ts'
 
 export type ControllerOptions = {
   startShare: number // GPU share for the calibration run
@@ -127,11 +127,10 @@ export type PolicyOptions = {
   changed: number       // the current option got this many times slower: try the others now
 }
 
-export const DEFAULT_POLICY: PolicyOptions = { minSplitRuns: 10, margin: 0.05, probeEvery: 20, maxProbeEvery: 160, changed: 1.3 }
+export const DEFAULT_POLICY: PolicyOptions = { minSplitRuns: 10, margin: 0.05, probeEvery: 20, maxProbeEvery: 640, changed: 1.3 }
 
 const OPTIONS: Mode[] = ['cpu-only', 'gpu-only', 'split']
 const SETTLE = 10 // runs after a switch or a trial before the current option's time is trusted (longer if it is still speeding up)
-const minRuns = (option: Mode) => (option === 'gpu-only' ? MIN_STEADY : MIN_STEADY_OTHER)
 
 // Week seven bug fix (bug 10): options are judged by TRIALS, not by single runs.
 // The first version checked "GPU only" with one run in between split runs. The GPU is
@@ -146,8 +145,9 @@ export class AdaptivePolicy {
   private ms: Record<Mode, number | null> = { 'cpu-only': null, 'gpu-only': null, split: null } // steady times
   private trial: { option: Mode; times: number[] } | null = null
   private queue: Mode[] = []    // options still to try after the current trial
-  private recent: number[] = [] // the current option's times since the last switch or trial (the last 30)
+  private recent: number[] = [] // the current option's times since the last switch or trial (the last 100)
   private runs = 0              // normal runs since the last switch or trial
+  private settledRuns = 0       // how many of those came after it was up to speed
   private splitRuns = 0
   private lastTried: Mode = 'cpu-only'
 
@@ -163,6 +163,9 @@ export class AdaptivePolicy {
 
   // True until enough split runs are in to compare splitting with one side only.
   get calibrating(): boolean { return this.splitRuns < this.popts.minSplitRuns }
+
+  // True when the current option is up to speed, so its times can be trusted.
+  get settled(): boolean { return this.settledRuns > 0 }
 
   // Calibration: steady CPU-only and GPU-only times, and one split run at the start share.
   calibrate(cpuOnlyMs: number, gpuOnlyMs: number, split: Measurement): void {
@@ -199,7 +202,8 @@ export class AdaptivePolicy {
     // A normal run with the current option.
     this.runs++
     this.keep(m.totalMs)
-    if (this.runs < SETTLE || !isSteady(this.recent, minRuns(this.mode))) return
+    if (!this.settled && (this.runs < SETTLE || !isSteady(this.recent, this.mode === 'gpu-only'))) return
+    this.settledRuns++
     const now = median(this.recent.slice(-5))
     const before = this.ms[this.mode]
     this.ms[this.mode] = now
@@ -208,7 +212,7 @@ export class AdaptivePolicy {
       this.probeInterval = this.popts.probeEvery // something changed: look at both others now
       this.queue = others
       this.nextTrial()
-    } else if (this.runs >= this.probeInterval) {
+    } else if (this.settledRuns > this.probeInterval) {
       this.queue = [others.find((o) => o !== this.lastTried) ?? others[0]] // take turns
       this.nextTrial()
     }
@@ -222,6 +226,7 @@ export class AdaptivePolicy {
   private choose(mode: Mode): void {
     this.mode = mode
     this.runs = 0
+    this.settledRuns = 0
     this.recent = []
   }
 
@@ -236,7 +241,7 @@ export class AdaptivePolicy {
     const current = this.ms[this.mode] ?? Infinity
     // Two runs that are both 3x slower: no need to go on (the GPU's slow state costs less than that).
     const hopeless = trial.times.length >= 2 && Math.min(...trial.times) > 3 * current
-    if (!hopeless && !isSteady(trial.times, minRuns(trial.option))) return
+    if (!hopeless && !isSteady(trial.times, trial.option === 'gpu-only')) return
     const got = this.ms[trial.option] = steadyMs(trial.times)
     if (got < current * (1 - this.popts.margin)) {
       this.probeInterval = this.popts.probeEvery
@@ -252,12 +257,13 @@ export class AdaptivePolicy {
 // The calibration, one run at a time: it hands out the share to use and takes back the
 // timing. (Written like this so the bug checks can run the same steps on a pretend computer.)
 //   1. GPU only until steady   2. CPU only until steady   3. ten split runs
+//   4. if GPU only won: GPU only until it is back up to speed after steps 2 and 3
 export function* calibrationSteps(policy: AdaptivePolicy): Generator<number, void, Measurement & { totalMs: number }> {
   const gpu: number[] = [], cpu: number[] = []
-  while (!isSteady(gpu)) gpu.push((yield 1).totalMs)
-  while (!isSteady(cpu, MIN_STEADY_OTHER) && !(cpu.length >= 2 && Math.min(...cpu) > 3 * steadyMs(gpu))) cpu.push((yield 0).totalMs)
+  while (!isSteady(gpu, true)) gpu.push((yield 1).totalMs)
+  while (!isSteady(cpu, false) && !(cpu.length >= 2 && Math.min(...cpu) > 3 * steadyMs(gpu))) cpu.push((yield 0).totalMs)
   policy.calibrate(steadyMs(cpu), steadyMs(gpu), yield policy.controller.opts.startShare)
-  while (policy.calibrating) {
+  while (policy.calibrating || (policy.mode === 'gpu-only' && !policy.settled)) {
     const share = policy.nextShare()
     policy.record(share, yield share)
   }

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<rect width="1280" height="720" fill="#ffffff"/>
+<text x="40" y="52" font-size="30" font-weight="600" fill="#191919">When does splitting pay off?</text>
+<text x="40" y="88" font-size="20" fill="#666666">Fastest option measured, by matrix size and CPU threads; the line under it says what the model predicted</text>
+<text transform="translate(25 370) rotate(-90)" font-size="18" text-anchor="middle" fill="#666666">CPU threads</text>
+<text x="40" y="698" font-size="15" fill="#666666">Chrome 159, 10 CPU threads, 2026-12-25. A split counts as the winner only if it is 5% faster than the best single engine. Model = with slow-down factors.</text>
+<rect x="100" y="105" width="16" height="16" rx="3" fill="#257de0"/>
+<text x="130" y="119" font-size="17" fill="#191919">CPU only</text>
+<rect x="228.8" y="105" width="16" height="16" rx="3" fill="#f47230"/>
+<text x="258.8" y="119" font-size="17" fill="#191919">GPU only</text>
+<rect x="357.6" y="105" width="16" height="16" rx="3" fill="#00b894"/>
+<text x="387.6" y="119" font-size="17" fill="#191919">Split</text>
+<line x1="100" x2="1090" y1="610" y2="610" stroke="#9c9c9c" stroke-width="1"/>
+<text x="199.0" y="638" font-size="17" text-anchor="middle" fill="#666666">128</text>
+<text x="397.0" y="638" font-size="17" text-anchor="middle" fill="#666666">256</text>
+<text x="595.0" y="638" font-size="17" text-anchor="middle" fill="#666666">512</text>
+<text x="793.0" y="638" font-size="17" text-anchor="middle" fill="#666666">1024</text>
+<text x="991.0" y="638" font-size="17" text-anchor="middle" fill="#666666">2048</text>
+<text x="595" y="672" font-size="18" text-anchor="middle" fill="#666666">Matrix size n</text>
+<text x="86" y="551.3" dy="6" font-size="17" text-anchor="end" fill="#666666">1</text>
+<rect x="103.0" y="495.5" width="192.0" height="111.5" rx="6" fill="#257de0"/>
+<text x="199.0" y="545.3" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">CPU only</text>
+<text x="199.0" y="569.3" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="301.0" y="495.5" width="192.0" height="111.5" rx="6" fill="#f47230"/>
+<text x="397.0" y="545.3" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">GPU only</text>
+<text x="397.0" y="569.3" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="499.0" y="495.5" width="192.0" height="111.5" rx="6" fill="#f47230"/>
+<text x="595.0" y="545.3" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">GPU only</text>
+<text x="595.0" y="569.3" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="697.0" y="495.5" width="192.0" height="111.5" rx="6" fill="#f47230"/>
+<text x="793.0" y="545.3" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">GPU only</text>
+<text x="793.0" y="569.3" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="895.0" y="495.5" width="192.0" height="111.5" rx="6" fill="#f47230"/>
+<text x="991.0" y="545.3" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">GPU only</text>
+<text x="991.0" y="569.3" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<text x="86" y="433.8" dy="6" font-size="17" text-anchor="end" fill="#666666">2</text>
+<rect x="103.0" y="378.0" width="192.0" height="111.5" rx="6" fill="#257de0"/>
+<text x="199.0" y="427.8" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">CPU only</text>
+<text x="199.0" y="451.8" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="301.0" y="378.0" width="192.0" height="111.5" rx="6" fill="#f47230"/>
+<text x="397.0" y="427.8" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">GPU only</text>
+<text x="397.0" y="451.8" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="499.0" y="378.0" width="192.0" height="111.5" rx="6" fill="#f47230"/>
+<text x="595.0" y="427.8" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">GPU only</text>
+<text x="595.0" y="451.8" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="697.0" y="378.0" width="192.0" height="111.5" rx="6" fill="#f47230"/>
+<text x="793.0" y="427.8" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">GPU only</text>
+<text x="793.0" y="451.8" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="895.0" y="378.0" width="192.0" height="111.5" rx="6" fill="#f47230"/>
+<text x="991.0" y="427.8" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">GPU only</text>
+<text x="991.0" y="451.8" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<text x="86" y="316.3" dy="6" font-size="17" text-anchor="end" fill="#666666">4</text>
+<rect x="103.0" y="260.5" width="192.0" height="111.5" rx="6" fill="#257de0"/>
+<text x="199.0" y="310.3" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">CPU only</text>
+<text x="199.0" y="334.3" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="301.0" y="260.5" width="192.0" height="111.5" rx="6" fill="#257de0"/>
+<text x="397.0" y="310.3" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">CPU only</text>
+<text x="397.0" y="334.3" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="499.0" y="260.5" width="192.0" height="111.5" rx="6" fill="#f47230"/>
+<text x="595.0" y="310.3" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">GPU only</text>
+<text x="595.0" y="334.3" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="697.0" y="260.5" width="192.0" height="111.5" rx="6" fill="#f47230"/>
+<text x="793.0" y="310.3" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">GPU only</text>
+<text x="793.0" y="334.3" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="895.0" y="260.5" width="192.0" height="111.5" rx="6" fill="#f47230"/>
+<text x="991.0" y="310.3" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">GPU only</text>
+<text x="991.0" y="334.3" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<text x="86" y="198.8" dy="6" font-size="17" text-anchor="end" fill="#666666">10</text>
+<rect x="103.0" y="143.0" width="192.0" height="111.5" rx="6" fill="#257de0"/>
+<text x="199.0" y="192.8" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">CPU only</text>
+<text x="199.0" y="216.8" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="301.0" y="143.0" width="192.0" height="111.5" rx="6" fill="#257de0"/>
+<text x="397.0" y="192.8" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">CPU only</text>
+<text x="397.0" y="216.8" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="499.0" y="143.0" width="192.0" height="111.5" rx="6" fill="#f47230"/>
+<text x="595.0" y="192.8" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">GPU only</text>
+<text x="595.0" y="216.8" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="697.0" y="143.0" width="192.0" height="111.5" rx="6" fill="#f47230"/>
+<text x="793.0" y="192.8" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">GPU only</text>
+<text x="793.0" y="216.8" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+<rect x="895.0" y="143.0" width="192.0" height="111.5" rx="6" fill="#f47230"/>
+<text x="991.0" y="192.8" font-size="18" font-weight="600" text-anchor="middle" fill="#ffffff">GPU only</text>
+<text x="991.0" y="216.8" font-size="14" text-anchor="middle" fill="#ffffff">model agrees</text>
+</svg>
