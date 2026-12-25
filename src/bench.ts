@@ -34,7 +34,7 @@ function median(values: number[]): number {
 // Gives the browser a moment to draw the page between runs.
 const breathe = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-export async function runBenchmark(): Promise<{ rows: Row[]; info: Record<string, unknown> }> {
+export async function runBenchmark(sizes: number[] = SIZES): Promise<{ rows: Row[]; info: Record<string, unknown> }> {
   await initWasm()
   const gpu = await initGpu()
   const T = maxThreads()
@@ -54,7 +54,7 @@ export async function runBenchmark(): Promise<{ rows: Row[]; info: Record<string
   log(`Benchmark: ${WARMUP_RUNS} warm-up + ${TIMED_RUNS} timed runs each, median shown. GPU setup took ${gpu.setupMs.toFixed(1)} ms (once).`)
   log('method       size   total ms  compute ms   GFLOP/s  check')
 
-  for (const n of SIZES) {
+  for (const n of sizes) {
     const A = randomMatrix(n, n, 1)
     const B = randomMatrix(n, n, 2)
     let checkAgainst: Float32Array | null = null // first result at this size

@@ -52,11 +52,11 @@ const fmt = (x: number | null, width: number) => (x === null ? '-' : x.toFixed(2
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`
 const breathe = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-export async function runAdaptiveBenchmark(): Promise<{ rows: AdaptiveRow[]; info: Record<string, unknown> }> {
+export async function runAdaptiveBenchmark(sizesOverride?: number[]): Promise<{ rows: AdaptiveRow[]; info: Record<string, unknown> }> {
   await initWasm()
   const gpu = await initGpu()
   const T = maxThreads()
-  const SIZES = sizes()
+  const SIZES = sizesOverride ?? sizes()
   const rows: AdaptiveRow[] = []
   const summary: Record<string, unknown>[] = []
 

@@ -8,12 +8,17 @@ import { runSplitCheck } from './check-split.ts'
 import { runSplitBenchmark, splitToCsv } from './bench-split.ts'
 import { runAdaptiveCheck } from './check-adaptive.ts'
 import { runAdaptiveBenchmark, adaptiveToCsv } from './bench-adaptive.ts'
+import { runFinal, finalSettings } from './final.ts'
 
 const benchButton = document.querySelector<HTMLButtonElement>('#bench')!
 const splitButton = document.querySelector<HTMLButtonElement>('#splitbench')!
 const adaptiveButton = document.querySelector<HTMLButtonElement>('#adaptivebench')!
+const finalButton = document.querySelector<HTMLButtonElement>('#final')!
 const csvButton = document.querySelector<HTMLButtonElement>('#csv')!
 const jsonButton = document.querySelector<HTMLButtonElement>('#json')!
+
+// Results of the three correctness checks. The final run needs all three to pass.
+const passed: boolean[] = []
 
 async function main(): Promise<void> {
   // ---- Week one, task 1: cross-origin isolation ----
@@ -43,6 +48,7 @@ async function main(): Promise<void> {
   log('Week two: matrix multiply correctness')
   try {
     const ok = await runCorrectnessCheck()
+    passed.push(ok)
     if (ok) {
       benchButton.disabled = false
       log('Press "Run benchmark" to time all versions (takes about a minute).')
@@ -56,6 +62,7 @@ async function main(): Promise<void> {
   log('Week three: split check (GPU share 0%, 10%, 25%, 50%, 75%, 90%, 100%)')
   try {
     const ok = await runSplitCheck()
+    passed.push(ok)
     if (ok) {
       splitButton.disabled = false
       log('Press "Run split benchmark" to time every split (takes a minute or two).')
@@ -69,12 +76,24 @@ async function main(): Promise<void> {
   log('Week four: adaptive split check')
   try {
     const ok = await runAdaptiveCheck()
+    passed.push(ok)
     if (ok) {
       adaptiveButton.disabled = false
       log('Press "Run adaptive benchmark" to compare adaptive with every fixed split (a few minutes).')
     }
   } catch (err) {
     log(`Adaptive check FAILED: ${err}`)
+  }
+
+  // ---- Week five: the final run ----
+  log('')
+  if (passed.length === 3 && passed.every(Boolean)) {
+    const s = finalSettings()
+    finalButton.disabled = false
+    log(`Week five: all checks passed. "Run final benchmarks" will do ${s.repeats} repeats with a ${s.cooldownS} s cool-down` +
+        (s.sizes ? ` at sizes ${s.sizes.join(', ')}.` : '.'))
+  } else {
+    log('Week five: fix the FAILED checks above before the final run.')
   }
 }
 
@@ -129,6 +148,17 @@ adaptiveButton.addEventListener('click', async () => {
     log(`Adaptive benchmark FAILED: ${err}`)
   }
   adaptiveButton.disabled = false
+})
+
+finalButton.addEventListener('click', async () => {
+  for (const b of [benchButton, splitButton, adaptiveButton, finalButton]) b.disabled = true
+  log('')
+  try {
+    await runFinal() // saves its own files as it goes
+  } catch (err) {
+    log(`Final run FAILED: ${err}`)
+  }
+  for (const b of [benchButton, splitButton, adaptiveButton, finalButton]) b.disabled = false
 })
 
 csvButton.addEventListener('click', () => {

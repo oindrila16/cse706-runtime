@@ -35,7 +35,7 @@ const medianOrNull = (values: (number | null)[]) => {
 const fmt = (x: number | null, width: number) => (x === null ? '-' : x.toFixed(2)).padStart(width)
 const breathe = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-export async function runSplitBenchmark(): Promise<{ rows: SplitRow[]; info: Record<string, unknown> }> {
+export async function runSplitBenchmark(sizes: number[] = SIZES): Promise<{ rows: SplitRow[]; info: Record<string, unknown> }> {
   await initWasm()
   const gpu = await initGpu()
   const T = maxThreads()
@@ -44,7 +44,7 @@ export async function runSplitBenchmark(): Promise<{ rows: SplitRow[]; info: Rec
   log(`Split benchmark: ${WARMUP_RUNS} warm-up + ${TIMED_RUNS} timed runs per share and size, median shown. CPU threads: ${T}.`)
   log('size  GPU share  GPU rows  total ms  GPU done  CPU done   GFLOP/s  check')
 
-  for (const n of SIZES) {
+  for (const n of sizes) {
     const A = randomMatrix(n, n, 1)
     const B = randomMatrix(n, n, 2)
     let checkAgainst: Float32Array | null = null // the all-CPU result (share 0)
