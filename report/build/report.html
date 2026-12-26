@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Adaptive CPU-GPU Co-Execution of Matrix Multiplication in the Browser</title>
+<style>
+  @page { size: A4; margin: 22mm 20mm; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; line-height: 1.45; color: #111;
+         max-width: 170mm; margin: 0 auto; padding: 12mm 0; }
+  header { text-align: center; margin-bottom: 8mm; }
+  header h1 { font-size: 20pt; margin: 0 0 3mm; line-height: 1.2; }
+  header p { margin: 1mm 0; font-size: 12pt; }
+  h2 { font-size: 14pt; margin: 7mm 0 2mm; break-after: avoid; }
+  h3 { font-size: 12pt; margin: 5mm 0 2mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; text-align: justify; }
+  figure { margin: 4mm 0; text-align: center; break-inside: avoid; }
+  figure img { max-width: 100%; border: 1px solid #ddd; }
+  figcaption, .caption { font-size: 10pt; text-align: center; margin: 1.5mm 0; }
+  .tablenote { font-size: 9pt; color: #444; text-align: left; }
+  table { border-collapse: collapse; margin: 2mm auto; font-size: 8.5pt; font-family: Helvetica, Arial, sans-serif; break-inside: avoid; }
+  th, td { border-top: 1px solid #bbb; border-bottom: 1px solid #bbb; padding: 1.2mm 2mm; text-align: right; }
+  th { border-top: 1.5px solid #111; border-bottom: 1px solid #111; }
+  td:first-child, th:first-child { text-align: left; }
+  code { font-size: 10pt; }
+  .draft { border: 2px dashed #e07b00; padding: 1mm 4mm; margin: 3mm 0; background: #fff8ef; }
+  blockquote { border-left: 4px solid #d33; margin: 3mm 0; padding: 1mm 4mm; background: #fff0f0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Adaptive CPU-GPU Co-Execution of Matrix Multiplication in the Browser</h1>
+  <p>TODO: Your Name and Teammate Name</p>
+  <p>CSE706, TODO: semester and year</p>
+  <p>TODO: submission date</p>
+</header>
+<h2>Abstract</h2>
+<p>TODO: abstract.</p>
+<h2>1. Introduction</h2>
+<p>TODO: introduction.</p>
+<h2>2. Background</h2>
+<p>TODO: background.</p>
+<h2>3. Related work</h2>
+<p>TODO: related work.</p>
+<h2>4. Design</h2>
+<figure>
+<img src="figures/architecture.svg" alt="How the runtime splits one matrix multiply between the GPU and the CPU, and adapts the split.">
+<figcaption><b>Figure 1.</b> How the runtime splits one matrix multiply between the GPU and the CPU, and adapts the split.</figcaption>
+</figure><p>TODO: design.</p>
+<h2>5. Implementation</h2>
+<p>TODO: implementation.</p>
+<h2>6. Experimental setup</h2>
+<p>Browser, CPU threads and date of the measurement run: TODO: machine (run <code>npm run charts</code> first).</p>
+<p>TODO: experimental setup.</p>
+<blockquote>
+<p><strong>Table 1 missing:</strong> conditions (no results yet)</p>
+</blockquote>
+<h2>7. Results</h2>
+<h3>7.1 How fast is each engine on its own?</h3>
+<p>TODO: one sentence answer with a number.</p>
+<blockquote>
+<p><strong>Figure 2 missing:</strong> 1-baseline-gflops</p>
+</blockquote>
+<blockquote>
+<p><strong>Table 2 missing:</strong> baseline (no results yet)</p>
+</blockquote>
+<p>TODO: explain why (memory bandwidth, SIMD width, GPU launch and copy overhead at small sizes).</p>
+<h3>7.2 Do fixed splits help?</h3>
+<p>TODO: one sentence answer with a number.</p>
+<blockquote>
+<p><strong>Figure 3 missing:</strong> 2-split-speedup</p>
+</blockquote>
+<blockquote>
+<p><strong>Table 3 missing:</strong> split (no results yet)</p>
+</blockquote>
+<p>TODO: explain the shape of the curves.</p>
+<h3>7.3 Does the adaptive runtime find a good split by itself?</h3>
+<p>TODO: one sentence answer with a number.</p>
+<blockquote>
+<p><strong>Figure 4 missing:</strong> 3-adaptive-vs-fixed</p>
+</blockquote>
+<blockquote>
+<p><strong>Table 4 missing:</strong> adaptive (no results yet)</p>
+</blockquote>
+<blockquote>
+<p><strong>Figure 5 missing:</strong> 4-adaptive-trace</p>
+</blockquote>
+<p>TODO: explain how quickly it settled and why it ended where it did.</p>
+<h2>8. Discussion and limitations</h2>
+<p>TODO: discussion and limitations.</p>
+<h2>9. Future work</h2>
+<p>TODO: future work.</p>
+<h2>10. Conclusion</h2>
+<p>TODO: conclusion.</p>
+<h2>Contributions of each team member</h2>
+<p>TODO: who did what.</p>
+<h2>References</h2>
+<ol>
+<li>W3C. <em>WebAssembly Core Specification</em>. <a href="https://www.w3.org/TR/wasm-core-2/">https://www.w3.org/TR/wasm-core-2/</a></li>
+<li>W3C. <em>WebGPU</em>. <a href="https://www.w3.org/TR/webgpu/">https://www.w3.org/TR/webgpu/</a></li>
+<li>W3C. <em>WebGPU Shading Language (WGSL)</em>. <a href="https://www.w3.org/TR/WGSL/">https://www.w3.org/TR/WGSL/</a></li>
+<li>Emscripten documentation. <a href="https://emscripten.org/docs/">https://emscripten.org/docs/</a></li>
+<li>TODO: related-work papers.</li>
+</ol>
+
+</body>
+</html>

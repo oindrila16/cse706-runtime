@@ -14,7 +14,7 @@
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
     "@webgpu/types": "^0.1.74",
-    "marked": "^18.4.2",
+    "marked": "^18.4.4",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"
   }
