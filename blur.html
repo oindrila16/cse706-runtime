@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Image blur | CSE706</title>
+  </head>
+  <body>
+    <header class="band hero">
+      <div>
+        <p class="course">CSE706, Group 209</p>
+        <h1>Blurring one picture with the CPU and the GPU</h1>
+        <p class="lead">
+          This is the second task. The same adaptive runtime that shares a
+          <a href="/">matrix multiply</a> now shares an image blur. Every pixel becomes
+          a weighted average of the 17 × 17 pixels around it.
+        </p>
+        <p class="team"><b>Presented by</b>Oindrila Saha · Sukla Topoti Saha Prome</p>
+      </div>
+      <figure>
+        <svg viewBox="0 0 460 215" role="img" aria-label="The GPU blurs the top rows of the picture and the CPU blurs the bottom rows. Both also read 8 rows on the other side of the line between them.">
+          <g class="svg-gpu"><rect x="20" y="30" width="170" height="84" /><rect x="270" y="30" width="170" height="84" /></g>
+          <g class="svg-cpu"><rect x="20" y="114" width="170" height="46" /><rect x="270" y="114" width="170" height="46" /></g>
+          <rect class="svg-b" x="20" y="105" width="170" height="18" />
+          <g class="svg-name"><text x="105" y="18">Picture</text><text x="355" y="18">Blurred picture</text><text x="230" y="101">→</text></g>
+          <g class="svg-on"><text x="105" y="74">GPU rows</text><text x="355" y="78">GPU rows</text><text x="105" y="147">CPU rows</text><text x="355" y="143">CPU rows</text></g>
+          <text class="svg-note" x="230" y="190">The dark rows are read by both sides, because a blur</text>
+          <text class="svg-note" x="230" y="209">needs the 8 rows above and below.</text>
+        </svg>
+      </figure>
+    </header>
+
+    <main>
+      <section class="band" aria-labelledby="demo-title">
+        <h2 id="demo-title">Live demo</h2>
+        <div class="demo">
+          <fieldset id="demo-sizes" disabled>
+            <legend>Picture size</legend>
+            <label><input type="radio" name="demo-size" value="512" /><span>512 × 512</span></label>
+            <label><input type="radio" name="demo-size" value="1024" /><span>1024 × 1024</span></label>
+            <label><input type="radio" name="demo-size" value="2048" checked /><span>2048 × 2048</span></label>
+            <label><input type="radio" name="demo-size" value="4096" /><span>4096 × 4096</span></label>
+          </fieldset>
+          <button id="demo-run" disabled>Start the race</button>
+          <p id="demo-status" role="status">Pick a size. The CPU, the GPU and the adaptive runtime each blur the same picture. Shorter is faster.</p>
+          <div class="pictures">
+            <figure><canvas id="before" width="320" height="320"></canvas><figcaption>Before: the middle of the picture</figcaption></figure>
+            <figure><canvas id="after" width="320" height="320"></canvas><figcaption>After the blur</figcaption></figure>
+          </div>
+          <div class="lanes">
+            <div class="row" id="lane-cpu"><span>CPU only</span><div class="track"><div class="bar"></div></div><span class="num"></span></div>
+            <div class="row" id="lane-gpu"><span>GPU only</span><div class="track"><div class="bar"></div></div><span class="num"></span></div>
+            <div class="row" id="lane-adaptive"><span>Adaptive</span><div class="track"><div class="bar"></div></div><span class="num"></span></div>
+          </div>
+          <p id="demo-verdict" class="status" role="status" hidden></p>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="checks-title">
+        <h2 id="checks-title">Checking the answers...</h2>
+        <ul id="checks-list" class="checks"></ul>
+      </section>
+
+      <section class="band" aria-labelledby="test-title">
+        <h2 id="test-title">Blur tests</h2>
+        <div class="experiments">
+          <div class="exp">
+            <h3>All blur tests</h3>
+            <p>Checks the answers, times every option and saves one file, blur-results.json. Keep the charger in and this tab in front.</p>
+            <button id="blur-run" disabled>Run blur tests</button>
+          </div>
+        </div>
+        <div id="status" class="status" role="status" hidden>
+          <strong id="status-title"></strong>
+          <span id="status-line"></span>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="results-title">
+        <h2 id="results-title">Results</h2>
+        <p id="empty">Run the blur tests and the results will be drawn here as they come in.</p>
+        <div id="results"></div>
+      </section>
+    </main>
+
+    <script type="module" src="/src/blur/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,4 @@
+/* Only what the blur page adds to ../style.css. */
+.pictures { display: flex; flex-wrap: wrap; gap: 20px; margin: 6px 0 18px; }
+.pictures canvas { display: block; width: 320px; max-width: 100%; aspect-ratio: 1; background: var(--stone); border: 1px solid var(--line); }
+.pictures figcaption { color: var(--soft); font-size: 15px; margin-top: 6px; }

@@ -27,6 +27,7 @@ ul { list-style: none; }
 .hero { display: grid; padding-block: 56px 28px; grid-template-columns: 1.15fr 1fr; gap: 56px; align-items: center; }
 h1 { font-size: clamp(32px, 3.7vw, 46px); line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
 .lead { margin-top: 18px; color: var(--soft); max-width: 56ch; }
+.lead a { color: var(--cpu); font-weight: 600; }
 .team { margin-top: 22px; }
 .team b { display: block; color: var(--navy); }
 .course { color: var(--cpu); font-weight: 700; margin-bottom: 10px; }

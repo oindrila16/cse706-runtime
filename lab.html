@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Extra tests | CSE706</title>
+  </head>
+  <body>
+    <main>
+      <section class="band">
+        <p class="course">CSE706, Group 209</p>
+        <h1>Extra tests</h1>
+        <p class="lead">
+          Three questions: how much a pause slows the GPU, whether the new adaptive rules find a better
+          split, and which split is best at size 2048. The demo pages are not affected:
+          <a href="/">matrix multiply</a>, <a href="/blur.html">image blur</a>.
+        </p>
+        <div class="experiments">
+          <div class="exp">
+            <h3>All tests</h3>
+            <p>For Chrome. Run it today, and once more on another day.</p>
+            <button id="run-all" disabled>Run all tests</button>
+          </div>
+          <div class="exp">
+            <h3>Pause test only</h3>
+            <p>For Safari and Firefox, once in each.</p>
+            <button id="run-pause" disabled>Run pause test only</button>
+          </div>
+        </div>
+        <div id="status" class="status" role="status" hidden>
+          <strong id="status-title"></strong>
+          <span id="status-line"></span>
+        </div>
+      </section>
+      <section class="band" aria-labelledby="results-title">
+        <h2 id="results-title">Results</h2>
+        <p id="empty">The results will be shown here after each part.</p>
+        <div id="results"></div>
+      </section>
+    </main>
+    <script type="module" src="/src/lab/main.ts"></script>
+  </body>
+</html>
